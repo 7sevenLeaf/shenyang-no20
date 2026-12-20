@@ -1,0 +1,12 @@
+{
+  "dependencies": {
+    "@types/three": "0.180.0",
+    "esbuild": "0.25.10",
+    "three": "0.180.0",
+    "typescript": "5.9.3"
+  },
+  "scripts": {
+    "build": "esbuild src/viewer.ts --bundle --minify --outfile=docs/app.js",
+    "test": "tsc --strict --noEmit --moduleResolution bundler --module esnext --target es2022 --skipLibCheck src/viewer.ts && node --test src/test.cjs"
+  }
+}

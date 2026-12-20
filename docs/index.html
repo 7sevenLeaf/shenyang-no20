@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>沈阳市第二十中学 · 北五马路校区</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#233530;font-family:system-ui,"Microsoft Yahei",sans-serif;background:radial-gradient(ellipse at 50% 37%,#fffefa,#e1e6e0);overflow:hidden}
+main,canvas,#poster{width:100%;height:100%;position:absolute;inset:0}main{overflow:hidden}canvas{touch-action:none;cursor:grab}canvas:active{cursor:grabbing}#poster{object-fit:contain;pointer-events:none}
+header{position:fixed;left:4%;top:4%;pointer-events:none}h1{font:700 clamp(20px,2.1vw,34px) serif;letter-spacing:.08em;margin:7px 0}small{letter-spacing:.15em;color:#8b4738;font-weight:650}button,a{color:inherit;background:#fffc;border:0;text-decoration:none;font:inherit;font-size:14px;cursor:pointer;padding:11px 17px;border-radius:24px;white-space:nowrap}button:hover,a:hover{background:white;color:#964534}button[aria-pressed=true]{background:#843e30;color:white}
+#mode{position:fixed;right:4%;top:4%;box-shadow:0 2px 12px #1222}
+footer{position:fixed;bottom:max(3%,env(safe-area-inset-bottom));width:100%;text-align:center;pointer-events:none}
+nav{display:inline-flex;padding:5px;max-width:96%;overflow:auto;border-radius:32px;box-shadow:0 5px 24px #18283020;background:#fffc;pointer-events:auto;scrollbar-width:none}
+nav button{background:none}p{font-size:13px;color:#354942;background:#ffffffbd;border-radius:20px;width:fit-content;margin:10px auto;padding:5px 12px}
+aside{position:fixed;right:3%;top:44%;display:grid;gap:6px}aside button{font-size:22px;padding:0;width:42px;height:42px;box-shadow:0 3px 12px #1222} [hidden]{display:none!important}
+@media(max-width:680px){nav{display:grid;grid-template-columns:repeat(4,1fr);margin:auto;border-radius:23px}button,a{padding:10px 7px;font-size:13px}aside{top:20%}aside button{width:34px;height:34px}small{font-size:11px}header{top:3%}#mode{top:3%}}
+</style>
+<main><img id="poster" alt="校园鸟瞰" src="0.webp"></main>
+<header><small>北五马路 41 号　/　老校区复原</small><h1>沈阳市第二十中学</h1></header>
+<button id="mode" hidden>查看渲染图</button>
+<aside hidden><button aria-label="放大">＋</button><button aria-label="缩小">−</button><button aria-label="重置视角">↺</button></aside>
+<footer><p role="status">正在加载三维校园，当前可浏览渲染图</p><nav aria-label="校园视角"></nav></footer>
+<script src="app.js" defer></script></html>
