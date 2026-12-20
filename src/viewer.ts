@@ -7,9 +7,9 @@ const views:[string,number[],number[],number][]=[
  ['南楼',[-53,8.7,70],[-6,8.23,154],33],['俯视',[-5,390,77.01],[-5,0,77],46],['东南侧',[143,216,303],[-4,3,89],41]]
 const poster=document.querySelector('img')!,mode=document.querySelector('#mode')!,bar=document.querySelector('aside')!,hint=document.querySelector('p')!,nav=document.querySelector('nav')!
 let index=0,active=false,ready=false
-const scene=new T.Scene(),cam=new T.PerspectiveCamera(40,1,.15,2400)
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(40,1,.15,3200)
 let r:T.WebGLRenderer,c:OrbitControls
-const draw=()=>{if(active)r.render(scene,cam)}
+const draw=()=>{if(active){cam.near=Math.max(.1,cam.position.distanceTo(c.target)*.036);cam.updateProjectionMatrix();r.render(scene,cam)}}
 function select(i:number){
  index=i
  const [name,pos,to,lens]=views[i]
@@ -41,7 +41,7 @@ async function init(){
  if(new Uint8Array(buf)[0]===31)buf=await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
  const model=await new GLTFLoader().parseAsync(buf,'')
  scene.add(model.scene)
- r=new T.WebGLRenderer({antialias:true,alpha:true})
+ r=new T.WebGLRenderer({antialias:true,alpha:true,logarithmicDepthBuffer:true})
  r.setPixelRatio(Math.min(devicePixelRatio,1.65));r.setSize(innerWidth,innerHeight)
  document.querySelector('main')!.append(r.domElement)
  c=new OrbitControls(cam,r.domElement);c.minDistance=1;c.maxDistance=2300;c.maxPolarAngle=Math.PI*.53;c.zoomToCursor=true
@@ -59,4 +59,5 @@ async function init(){
  mode.addEventListener('click',toggle);mode.removeAttribute('hidden');ready=true;toggle()
 }
 init().catch(e=>{console.error(e);poster.hidden=false;bar.hidden=true;mode.setAttribute('hidden','');document.querySelector('canvas')?.remove();hint.textContent='三维加载失败，当前可浏览高清图 · 刷新重试'})
+
 
