@@ -1,21 +1,90 @@
 <!doctype html>
-<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>沈阳市第二十中学 · 北五马路校区</title>
-<style>
-*{box-sizing:border-box}body{height:100dvh;margin:0;color:#233530;font-family:system-ui,"Microsoft Yahei",sans-serif;background:radial-gradient(ellipse at 50% 37%,#fffefa,#e1e6e0);overflow:hidden}
-main,canvas,#poster{width:100%;height:100%;position:absolute;inset:0}main{overflow:hidden}canvas{touch-action:none;cursor:grab}canvas:active{cursor:grabbing}#poster{object-fit:contain;pointer-events:none}
-header{position:fixed;left:4%;top:4%;pointer-events:none}h1{font:700 clamp(20px,2.1vw,34px) serif;letter-spacing:.08em;margin:7px 0}small{letter-spacing:.15em;color:#8b4738;font-weight:650}button,a{color:inherit;background:#fffc;border:0;text-decoration:none;font:inherit;font-size:14px;cursor:pointer;padding:11px 17px;border-radius:24px;white-space:nowrap}button:hover,a:hover{background:white;color:#964534}button[aria-pressed=true]{background:#843e30;color:white}
-#mode{position:fixed;right:4%;top:4%;box-shadow:0 2px 12px #1222}
-footer{position:fixed;bottom:max(3%,env(safe-area-inset-bottom));width:100%;text-align:center;pointer-events:none}
-nav{display:inline-flex;padding:5px;max-width:96%;overflow:auto;border-radius:32px;box-shadow:0 5px 24px #18283020;background:#fffc;pointer-events:auto;scrollbar-width:none}
-nav button{background:none}p{font-size:13px;color:#354942;background:#ffffffbd;border-radius:20px;width:fit-content;margin:10px auto;padding:5px 12px}
-aside{position:fixed;right:3%;top:44%;display:grid;gap:6px}aside button{font-size:22px;padding:0;width:42px;height:42px;box-shadow:0 3px 12px #1222} [hidden]{display:none!important}
-@media(max-width:680px){nav{display:grid;grid-template-columns:repeat(4,1fr);margin:auto;border-radius:23px}button,a{padding:10px 7px;font-size:13px}aside{top:20%}aside button{width:34px;height:34px}small{font-size:11px}header{top:3%}#mode{top:3%}}
-</style>
-<main><img id="poster" alt="校园鸟瞰" src="0.webp"></main>
-<header><small>北五马路 41 号　/　老校区复原</small><h1>沈阳市第二十中学</h1></header>
-<button id="mode" hidden>查看渲染图</button>
-<aside hidden><button aria-label="放大">＋</button><button aria-label="缩小">−</button><button aria-label="重置视角">↺</button></aside>
-<footer><p role="status">正在加载三维校园，当前可浏览渲染图</p><nav aria-label="校园视角"></nav></footer>
-<script src="app.js?v=2" defer></script></html>
-
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#312823">
+<title>沈阳市第二十中学 · 北五马路 41 号老校区漫游</title>
+<meta name="description" content="沿北五马路走进沈阳市第二十中学老校区。自由漫游、自动参观，或环看用 Blender 渲染的教室、图书角和操场。部分室内布局为推定。">
+<link rel="stylesheet" href="style.css?v=4">
+<link rel="icon" type="image/svg+xml" href="red.svg">
+<link rel="preload" as="image" href="13.webp?v=4">
+</head>
+<body>
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<symbol id="walk" viewBox="0 0 24 24"><circle cx="13.7" cy="4" r="1.65"/><path d="M7 21l3.5-5.1L12 8l-4.8 2L6 13m6-5 3.3 4.3 3.7.9M11 14l4 2 2 5"/></symbol>
+<symbol id="sphere" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.9"/><ellipse cx="12" cy="12" rx="8.9" ry="3.82"/><path d="M12 3v18"/></symbol>
+<symbol id="picture" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="9" r="1.2"/><path d="m3 17 5-4 3 2 5-5 5 5"/></symbol>
+<symbol id="overview" viewBox="0 0 24 24"><path d="m2 8 10-5 10 5-10 5L2 8Zm1 4.7 9 4.5 9-4.5M3 17l9 4.5 9-4.5"/></symbol>
+<symbol id="full" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5"/></symbol>
+<symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.2 9.4a2.9 2.9 0 1 1 4.9 2.05c-1.05.91-2.1 1.02-2.1 2.55m0 3v.1"/></symbol>
+<symbol id="pin" viewBox="0 0 24 24"><path d="M12 22s7.5-7.5 7.5-13a7.5 7.5 0 1 0-15 0C4.5 14.5 12 22 12 22Z"/><circle cx="12" cy="9" r="2.6"/></symbol>
+<symbol id="path" viewBox="0 0 24 24"><circle cx="5.5" cy="17.5" r="2.5"/><path d="M8 17.5h8.5a2.75 2.75 0 0 0 0-5.5h-9a3 3 0 1 1 0-6h6"/><path d="M14 9V3l6 3-6 3Z"/></symbol>
+<symbol id="up" viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></symbol>
+<symbol id="next" viewBox="0 0 24 24"><path d="m8 5 7 7-7 7"/></symbol>
+<symbol id="x" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+<symbol id="rotate" viewBox="0 0 24 24"><path d="M5 5v5h5m-5 0a7.8 7.8 0 1 1-.2 4"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6.5 4.6a1 1 0 0 1 1.5-.9l12 7.4a1.1 1.1 0 0 1 0 1.8L8 20.3a1 1 0 0 1-1.5-.9Z"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path stroke-width="3.8" d="M8 6v12M16 6v12"/></symbol>
+</svg>
+<main id="stage"><img alt="北五马路老校区正门" id="poster" src="13.webp?v=4" fetchpriority="high"></main>
+<header class="bar">
+ <div class="brand"><img src="red.svg" alt=""><div><h1>沈阳市第二十中学</h1><span>北五马路 41 号 · 老校区</span></div></div>
+ <nav class="modes frost" aria-label="浏览方式">
+  <button data-mode="pano" aria-pressed="true"><svg><use href="#sphere"/></svg>高清全景</button>
+  <button data-mode="walk"><svg><use href="#walk"/></svg>自由漫游</button>
+  <button data-mode="orbit"><svg><use href="#overview"/></svg>鸟瞰</button>
+ </nav>
+ <div class="tools">
+  <button id="helpBtn" title="操作与复原说明" aria-label="操作与复原说明" class="frost icon"><svg><use href="#help"/></svg></button>
+  <button id="fullBtn" title="全屏" aria-label="全屏" class="frost icon"><svg><use href="#full"/></svg></button>
+ </div>
+</header>
+<div id="status" class="frost" role="status">正在载入全景</div>
+<section id="viewTools" class="frost" aria-label="视角工具">
+ <button class="icon" aria-label="查看高清图" title="查看高清图" id="still"><svg><use href="#picture"/></svg></button>
+ <button class="icon" aria-label="放大" title="放大" id="plus">＋</button>
+ <button class="icon" aria-label="缩小" title="缩小" id="minus">−</button>
+ <button class="icon" aria-label="回到当前地点" title="回到当前地点" id="center"><svg><use href="#rotate"/></svg></button>
+</section>
+<div id="joystick" hidden aria-hidden="true"><div></div></div>
+<footer>
+ <div class="foot-left">
+  <button class="frost" id="places" aria-haspopup="dialog" aria-controls="gallery">
+   <svg><use href="#pin"/></svg><span id="placeName">北五马路</span><svg><use href="#up"/></svg>
+  </button>
+  <button id="ahead" class="frost icon" title="下一站" aria-label="下一站"><svg><use href="#next"/></svg></button>
+ </div>
+ <div class="foot-center">
+  <div id="hint" class="frost">拖动画面环看四周</div>
+  <div class="frost" id="tour">
+   <button id="start"><svg><use href="#play"/></svg><span>自动参观</span></button>
+   <button id="route" aria-label="选择参观路线" title="选择参观路线" aria-haspopup="dialog"><svg><use href="#path"/></svg>选路线</button>
+   <button class="icon" id="end" title="结束参观" aria-label="结束参观" hidden><svg><use href="#x"/></svg></button>
+  </div>
+ </div>
+ <button class="frost note" id="note">复原说明 · 局部推定</button>
+</footer>
+<dialog id="gallery" aria-labelledby="galleryHead">
+ <div class="sheetHead"><h2 id="galleryHead">选择地点</h2><button class="icon close" aria-label="关闭"><svg><use href="#x"/></svg></button></div>
+ <div class="scroll" id="sights"></div>
+</dialog>
+<dialog id="routes" aria-labelledby="routesHead">
+ <div class="sheetHead"><h2 id="routesHead">自动参观</h2><button class="icon close" aria-label="关闭"><svg><use href="#x"/></svg></button></div>
+ <div class="scroll" id="paths"></div>
+</dialog>
+<dialog id="guide" aria-labelledby="guideHead">
+ <div class="sheetHead"><h2 id="guideHead">漫游老校区</h2><button class="icon close" aria-label="关闭"><svg><use href="#x"/></svg></button></div>
+ <div class="scroll guide">
+  <h3>怎么走</h3>
+  <p>选“自动参观”，从校门一路走进教室。途中可以暂停，或选“自由漫游”接着自己走。</p>
+  <p>电脑用方向键或 W、A、S、D 移动，拖动转头，按住 Shift 快走。手机用左侧摇杆移动，右侧滑动转头。点地面可以走到近处。</p>
+  <p>点左下角的地点名可直接换位置。“高清全景”能原地环看，“鸟瞰”能旋转查看校园和浏览高清图。</p>
+  <h3>复原依据</h3>
+  <p>依据沈阳市文保图、卫星影像和老校区公开照片，用 Blender 重建。主要参考 2020 至 2024 年的校园风貌。楼高、房间顺序、楼梯与图书角的连接、部分场馆位置和街区远景有推定。</p>
+  <p>全景为模型渲染，实时漫游简化了树叶、灯光和部分家具。未复原所有用房，不能用于现实导航。</p>
+  <a href="https://github.com/7sevenLeaf/shenyang-no20#readme" target="_blank" rel="noopener">查看参考资料与 Blender 工程 ↗</a>
+ </div>
+</dialog>
+<script defer src="app.js?v=4"></script>
+</body></html>

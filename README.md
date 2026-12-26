@@ -1,11 +1,36 @@
 # 沈阳市第二十中学 · 北五马路 41 号
 
-[在线浏览三维校园](https://7sevenleaf.github.io/shenyang-no20/)　·　[下载 Blender 工程](./沈阳市第二十中学·北五马路41号.blend)
+[从校门走进教室](https://7sevenleaf.github.io/shenyang-no20/?v=4#tour/0)　·　[自由漫游](https://7sevenleaf.github.io/shenyang-no20/?v=4#walk/13)　·　[高清全景](https://7sevenleaf.github.io/shenyang-no20/?v=4#pano/13)　·　[鸟瞰校园](https://7sevenleaf.github.io/shenyang-no20/?v=4#orbit/0)　·　[下载 Blender 工程](https://raw.githubusercontent.com/7sevenLeaf/shenyang-no20/main/%E6%B2%88%E9%98%B3%E5%B8%82%E7%AC%AC%E4%BA%8C%E5%8D%81%E4%B8%AD%E5%AD%A6%C2%B7%E5%8C%97%E4%BA%94%E9%A9%AC%E8%B7%AF41%E5%8F%B7.blend)
 
-![红楼](docs/3.webp)
+[![北五马路上的红楼正门](docs/13.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=4#pano/13)
 
-拖动旋转，滚轮或双指缩放，右键或双指平移。可切换七个机位与高清渲染图。
+从北五马路走上门廊台阶，穿过红楼中厅，沿着挂有“肃静”牌的走廊走进教室。点“选路线”可以自动参观，途中随时暂停，切到“自由漫游”就能自己走。左下角的地点名可以直接换位置。
 
-参考[沈阳市文保图第 22–23 页](https://wlgd.shenyang.gov.cn/IGI/DATA/upload/file/2022/07/20/20220720104300475uUl.pdf#page=22)、[Esri 卫星影像](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer)、[校门照片](https://www.sohu.com/a/396275742_120653457)和[操场照片](https://ln.wenming.cn/zthd/2022wmxyfc/2022czdt/202304/t20230406_6586200.html)。以 2020 至 2024 年公开资料为主。建筑高度、遮挡处和绿化有推估，仅复原室外。网页简化了树叶、砖墙和玻璃材质。
+电脑用方向键或 W、A、S、D 行走，拖动转头，按住 Shift 快走。也可以用 J、L 左右转头，I、K 抬头低头。手机用左侧摇杆移动，右侧滑动转头。点地面可走到近处。
 
-本地运行用 Node.js 22，依次执行 `npm ci`、`npm test`、`npm run build` 和 `python -m http.server 8000 -d docs`。
+| [老楼走廊](https://7sevenleaf.github.io/shenyang-no20/?v=4#pano/8) | [教室](https://7sevenleaf.github.io/shenyang-no20/?v=4#pano/9) | [图书角](https://7sevenleaf.github.io/shenyang-no20/?v=4#pano/10) |
+| --- | --- | --- |
+| [![老楼走廊](docs/preview/8.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=4#pano/8) | [![教室](docs/preview/9.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=4#pano/9) | [![图书角](docs/preview/10.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=4#pano/10) |
+| [图书馆](https://7sevenleaf.github.io/shenyang-no20/?v=4#pano/23) | [报告厅](https://7sevenleaf.github.io/shenyang-no20/?v=4#pano/17) | [操场](https://7sevenleaf.github.io/shenyang-no20/?v=4#pano/15) |
+| [![图书馆](docs/preview/23.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=4#pano/23) | [![报告厅](docs/preview/17.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=4#pano/17) | [![操场](docs/preview/15.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=4#pano/15) |
+
+## 复原范围
+
+这是北五马路老校区的独立三维复原。主要参考 2020 至 2024 年公开的校园风貌，也用早期影像核对历史建筑细节。网页提供第一人称行走、12 条自动参观路线、21 个全景地点和 28 张高清渲染图。全景由 Blender Cycles 渲染，实时漫游按观察距离简化细部，光照和反射也有区别。
+
+公开资料中没有完整的实测室内图。层高、房间排列、图书角与楼梯的连接、侧楼内部、部分场馆位置、绿化及周边街景含推估。教室和实验室等空间采用代表性陈设，未覆盖所有用房。这里的路线仅适用于模型。
+
+## 参考资料
+
+- 校址、楼体和操场参考[沈阳市文保图第 22–23 页](https://wlgd.shenyang.gov.cn/IGI/DATA/upload/file/2022/07/20/20220720104300475uUl.pdf#page=22)、[校园介绍](https://finance.sina.cn/2024-05-31/detail-inawzxzq4306447.d.html)、[京都大学历史影像](https://rmda.kulib.kyoto-u.ac.jp/item/rb00030558)、[Esri 卫星影像](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9)和[辽宁文明网校园照片](https://ln.wenming.cn/zthd/2022wmxyfc/2022czdt/202304/t20230406_6586200.html)。
+- 红楼细节参考[校门照片](https://www.sohu.com/a/396275742_120653457)、[老楼中厅与楼梯走访](https://www.ciid.com.cn/news/news_info?article_id=1132)、[走廊照片](https://mt.sohu.com/20161204/n474890246.shtml)和[校舍与图书角影像](https://bkso.baidu.com/item/沈阳市第二十中学/8838611)。
+- 室内细节参考[教室、图书馆和场馆照片](https://www.sohu.com/a/509548762_120653457)、[图书馆大厅](https://www.sohu.com/a/346341833_692160)和[报告厅](https://www.sohu.com/a/428344131_692160)。
+- 公开照片和地图仅用于比对。贴图、枝叶及天空采用 [Poly Haven 的 CC0 素材](https://polyhaven.com/license)，包括 [Jacaranda Tree](https://polyhaven.com/a/jacaranda_tree) 和 [Fir Tree 01](https://polyhaven.com/a/fir_tree_01)。[Three.js 许可证](docs/three-license.txt)。
+
+## 打开工程
+
+使用 Blender 5.3 制作，材质与环境贴图已打包，文字已转为网格。打开工程后在“09  视角与照明”中选相机，按 Ctrl 加小键盘 0 切换视点。“建模依据与视角”文本中有各机位和参考资料说明。鸟瞰图默认隐藏街区，拍摄室内外地面视图时可开启“10  街区远景”并关闭透明胶片。
+
+本地浏览可在项目目录运行 `python -m http.server 8000 --bind 127.0.0.1 -d docs`，然后打开 [本地网页](http://127.0.0.1:8000/)。修改网页后用 Node.js 22 执行 `npm ci`、`npm run build`、`npm test`。
+
+重新建模时，先用 Blender 载入已打包的工程并运行 `src/assets.py` 提取素材。源脚本使用 Windows 中文字体，打开现成的工程不需要安装这些字体。网页模型和光照数据的生成需要 Python、NumPy、Pillow 与 embreex。
