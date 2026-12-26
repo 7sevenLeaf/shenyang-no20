@@ -40,6 +40,8 @@ S.render.resolution_x=2400;S.render.resolution_y=1600;S.render.resolution_percen
 S.render.image_settings.file_format='PNG';S.render.filepath='//渲染/'
 S.view_settings.view_transform='AgX';S.view_settings.look='AgX - Medium High Contrast'
 def view(i):
+ if len(S.timeline_markers)==len(cams):
+  S.frame_set(i+1)
  S.camera=cams[i];S.render.film_transparent=i in (0,3,5,6)
  side=stations[i-7][5] if i>=7 else (1 if i==2 else -1)
  S.view_settings.exposure=stations[i-7][4] if i>=7 else (.413 if i==1 else .162)

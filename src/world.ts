@@ -6,7 +6,7 @@ type Model={
  materials:[string,...number[]][]
 }
 export async function unzip(name:string){
- const res=await fetch(name+'?v=4')
+ const res=await fetch(name+'?v=5')
  if(!res.ok)throw Error('下载失败 '+res.status+' '+name)
  let buf=await res.arrayBuffer()
  if(new Uint8Array(buf)[0]===31)
@@ -53,7 +53,7 @@ async function surfaceMap(count:number,normal:boolean,side:number){
    const i=first+j
    if(normal&&!useNormals.has(i)){g.fillStyle='#8080ff';g.fillRect(0,0,side,side)}
    else{
-    const img=new Image();img.src='maps/'+i+(normal?'n':'')+'.webp?v=4'
+    const img=new Image();img.src='maps/'+i+(normal?'n':'')+'.webp?v=5'
     await img.decode()
     g.clearRect(0,0,side,side);g.setTransform(1,0,0,-1,0,side);g.drawImage(img,0,0,side,side);g.resetTransform()
    }
@@ -73,9 +73,9 @@ function materialTable(info:Model){
  const tex=new T.DataTexture(vals,3,info.materials.length,T.RGBAFormat,T.FloatType)
  tex.needsUpdate=true;return tex
 }
-type FloorImage={size:[number,number],unit:number,offsets:number[][]}
+type FloorImage={size:[number,number],offsets:number[][]}
 async function floors(){
- const [data,tex]=await Promise.all([fetch('maps/floor.json?v=4'),new T.TextureLoader().loadAsync('maps/floor.webp?v=4')])
+ const [data,tex]=await Promise.all([fetch('maps/floor.json?v=5'),new T.TextureLoader().loadAsync('maps/floor.webp?v=5.1')])
  const atlas:FloorImage=await data.json()
  tex.flipY=false
  const ctx=document.createElement('canvas')
@@ -93,10 +93,17 @@ async function floors(){
  return {atlas,map}
 }
 export async function worldModel(small:boolean){
- const [{geos,info},{atlas,map},sky,shadow,volumeData]=await Promise.all([getScene(),floors(),
-  new T.TextureLoader().loadAsync('maps/sky.webp?v=4'),unzip('sun.bin.gz'),unzip('light.bin.gz')])
+ const [{geos,info},{atlas,map},sky,shadow,volumeData,albedo,normal]=await Promise.all([getScene(),floors(),
+  new T.TextureLoader().loadAsync('maps/sky.webp?v=5'),unzip('sun.bin.gz'),unzip('light.bin.gz'),
+  surfaceMap(18,false,small?384:768),surfaceMap(18,true,small?256:512)])
+ const outdoor=atlas.offsets.find(t=>t[3]===3)!,entry=atlas.offsets.find(t=>t[3]===4)!
+ const coord=(t:number[])=>new T.Vector4(t[0],t[1],1/t[8],0),rect=(t:number[])=>new T.Vector4(t[4],t[5],t[6],t[7])
+ const mirrorX=43.3655
  const uniforms={
   materials:{value:materialTable(info)},
+  outsideBase:{value:coord(outdoor)},outsideRect:{value:rect(outdoor)},
+  entryBase:{value:coord(entry)},entryRect:{value:rect(entry)},
+  wall:{value:null as T.Texture|null},wallX:{value:mirrorX},wallPass:{value:0},
   floorMap:{value:map},floorBase:{value:new T.Vector4()},floorRect:{value:new T.Vector4()},
   reflected:{value:null as T.Texture|null},viewSize:{value:new T.Vector2()},mirrorPass:{value:0},
   sunBasis:{value:new T.Matrix3().fromArray(info.sun)},
@@ -108,7 +115,7 @@ export async function worldModel(small:boolean){
   sky:{value:null as T.Texture|null},mapped:{value:0},baked:{value:0},rangeFog:{value:0},
   albedos:{value:null as T.DataArrayTexture|null},normals:{value:null as T.DataArrayTexture|null},exposure:{value:.69}
  }
- const texturePromise=Promise.all([surfaceMap(info.maps.length,false,small?384:768),surfaceMap(info.maps.length,true,small?256:512)])
+
  {
   const a=shadow,b=volumeData
   const count=info.sun[12],heights=new Uint16Array(a)
@@ -158,7 +165,8 @@ export async function worldModel(small:boolean){
  function update(cam:T.PerspectiveCamera,orbit:boolean,mirror=false){
   const p=cam.position
   const library=p.z>151&&p.x>-37.5&&p.x<12&&floorY<5
-  const hi=library?8.22:floorY+4.64
+  const tall=p.z>28&&p.z<70&&(Math.abs(p.x)<10||p.x>42&&p.x<55.3)||p.x>11.9&&p.z>150
+  const hi=library?8.62:tall?12.85:floorY+4.64
   const lo=library?.21:floorY-.31
   cam.updateMatrixWorld();frustum.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
   uniforms.rangeFog.value=orbit?0:.84
@@ -171,20 +179,20 @@ export async function worldModel(small:boolean){
    o.visible=p.distanceToSquared(bound.center)<(max+bound.radius)**2
    if(o.visible){
     const box=o.geometry.boundingBox!
-    if(mirror&&(box.max.y<=floorY+.022||box.min.y>hi+1))o.visible=false
+    if(mirror&&((uniforms.wallPass.value===0&&box.max.y<=floorY+.022)||box.min.y>hi+1))o.visible=false
     else if(!orbit&&(fast||indoors)&&!frustum.intersectsBox(box))o.visible=false
    }
   }
   for(const {o,centers,xs,radius,dist,region,kind} of dynamic){
    if((orbit||mirror)&&region==='10'){o.visible=false;continue}
    const furniture=kind==='detail'||kind==='ceiling'||kind==='字'&&region!=='04'&&region!=='02'
-   if((mirror&&(kind==='tree'||kind==='字'||dist<=11))||(orbit&&furniture&&p.y>42)){
+   if((mirror&&(kind==='tree'||kind==='字'&&uniforms.wallPass.value===0||dist<=11))||(orbit&&furniture&&p.y>42)){
     o.visible=false;continue
    }
    let range=dist
-   if((fast||small)&&dist<80)range*=kind==='tree'?.65:.8
+   if((fast||small)&&dist<80&&kind!=='字')range*=kind==='tree'?.65:.8
    if(kind==='tree'&&indoors)range=Math.min(range,fast?35:69)
-   if(mirror)range=Math.min(range,18)
+   if(mirror)range=Math.min(range,uniforms.wallPass.value<0?34:24)
    const max=range+radius
    let count=0
    for(let j=0;j<centers.length;j++){
@@ -198,22 +206,23 @@ export async function worldModel(small:boolean){
    if(count){o.instanceMatrix.clearUpdateRanges();o.instanceMatrix.addUpdateRange(0,count*16);o.instanceMatrix.needsUpdate=true}
   }
  }
- const [albedo,normal]=await texturePromise
  uniforms.albedos.value=albedo;uniforms.normals.value=normal;uniforms.mapped.value=1
  const mirrorCamera=new T.PerspectiveCamera()
  const mirrorTarget=new T.WebGLRenderTarget(1,1,{minFilter:T.LinearMipmapLinearFilter,generateMipmaps:true})
+ const wallTarget=new T.WebGLRenderTarget(1,1)
  function render(r:T.WebGLRenderer,cam:T.PerspectiveCamera,orbit:boolean,height:number,lightweight:boolean){
   const {x,z}=cam.position
   fast=lightweight;floorY=height
   indoors=!orbit&&height>.197&&z>.41&&(z<62.99||z>151.65||x>57.24||x>=42.85&&z<68.95)
   let plane:number[]|undefined
   if(!orbit&&height>.204){
-   plane=atlas.offsets.find(([a,b,h,,u,v,w,d])=>Math.abs(height-h)<.067&&x>=a&&x<=a+w*atlas.unit&&z>=b&&z<=b+d*atlas.unit)
+   plane=atlas.offsets.find(([a,b,h,zone,u,v,w,d,unit])=>zone<3&&Math.abs(height-h)<.067&&x>=a&&x<=a+w*unit&&z>=b&&z<=b+d*unit)
   }
   uniforms.mirrorPass.value=0;uniforms.reflected.value=null
+  uniforms.wallPass.value=0;uniforms.wall.value=null
   if(plane){
-   const [a,b,h,,u,v,w,d]=plane
-   uniforms.floorBase.value.set(a,b,h,1/atlas.unit)
+   const [a,b,h,,u,v,w,d,unit]=plane
+   uniforms.floorBase.value.set(a,b,h,1/unit)
    uniforms.floorRect.value.set(u,v,w,d)
    if(!small&&!fast&&cam.rotation.x<.45&&cam.position.y>h+.19){
     const size=r.getDrawingBufferSize(uniforms.viewSize.value)
@@ -230,6 +239,21 @@ export async function worldModel(small:boolean){
     uniforms.mirrorPass.value=1;uniforms.reflected.value=mirrorTarget.texture
    }
   }else uniforms.floorBase.value.set(0,0,-50,0)
+  if(!orbit&&x>mirrorX&&x<55.2&&z>40.39&&z<69.04&&height>.5){
+   // 乒乓球馆的镜墙独立于地板，朝镜面翻转位置与偏航角。
+   const size=r.getDrawingBufferSize(uniforms.viewSize.value)
+   const ratio=Math.min(.75,(small||fast?336:820)/Math.max(size.x,size.y))
+   wallTarget.setSize(Math.ceil(size.x*ratio),Math.ceil(size.y*ratio))
+   mirrorCamera.copy(cam)
+   mirrorCamera.position.x=2*mirrorX-x
+   mirrorCamera.rotation.y=-cam.rotation.y
+   uniforms.wallPass.value=-1
+   update(mirrorCamera,false,true)
+   r.setRenderTarget(wallTarget)
+   r.render(scene,mirrorCamera)
+   r.setRenderTarget(null)
+   uniforms.wallPass.value=1;uniforms.wall.value=wallTarget.texture
+  }
   update(cam,orbit);r.render(scene,cam)
  }
  return {render}

@@ -71,10 +71,12 @@ h3{font-size:14px;letter-spacing:.05em;margin:10px 0;color:#8e4132}
 .tile:hover{box-shadow:0 0 0 2px #bc7964}
 #routes,#guide{inset:0;margin:auto;width:449px}
 #guide{width:515px}
-#paths{display:grid;gap:8px}
+#paths{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
 #paths button{background:#f1eee7;border-radius:13px;min-height:66px;text-align:left;justify-content:flex-start;font-size:15px;padding:9px 14px 9px 10px;gap:12px}
-#paths button svg{margin-left:auto;color:var(--red)}
-#paths img{width:72px;height:49px;object-fit:cover;border-radius:8px}
+#paths button span{white-space:normal;line-height:1.48;text-wrap:balance}
+#paths button svg{margin-left:auto;flex-shrink:0;color:var(--red)}
+#paths img{width:72px;flex-shrink:0;height:49px;object-fit:cover;border-radius:8px}
+#paths button:first-child img{background:#ddd7c9}
 #paths button:hover{background:#e7ddd2}
 .guide{padding:0 25px 23px;user-select:text}
 .guide p{font-size:14px;line-height:1.86;margin:0 0 10px}
@@ -126,6 +128,9 @@ h3{font-size:14px;letter-spacing:.05em;margin:10px 0;color:#8e4132}
  #route{padding:0 9px 0 6px}
 }
 @media(max-width:366px){
+ #paths button{padding:7px 8px;gap:7px;font-size:13px}
+ #paths img{width:52px;height:43px}
+ #paths button svg{width:15px}
  #places{max-width:calc(100vw - 189px)}
  #start{padding:0 11px}
  #route{padding:0 7px 0 5px}

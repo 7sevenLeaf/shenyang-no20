@@ -30,4 +30,15 @@ for i,(name,(x,y,z),to,*_) in enumerate(stations,7):
  assert cam.name.endswith(name),cam.name
  assert math.dist(cam.location,(x,-y,z))<.001,cam.name
 assert scene.camera==cams[0]
+assert len(scene.timeline_markers)==len(cams)
+street=next(c for c in scene.collection.children if c.name.startswith('10 '))
+assert not street.hide_render and not street.hide_viewport
+for i,cam in enumerate(cams):
+ scene.frame_set(i+1)
+ assert scene.camera==cam,cam.name
+ cut=i in [0,3,5,6]
+ assert scene.render.film_transparent==cut,cam.name
+ assert all(o.hide_render==cut and o.hide_viewport==cut for o in street.objects),cam.name
+ if i>=7:assert abs(scene.view_settings.exposure-stations[i-7][4])<.00001,cam.name
+scene.frame_set(1)
 print('工程检查通过，共有',len(scene.objects),'个物体、',len(bpy.data.meshes),'个共享网格、',len(cams),'个相机、',len(pics),'份内嵌素材。')

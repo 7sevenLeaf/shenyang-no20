@@ -9,6 +9,11 @@ def fixture():
 template('双管日光灯',fixture,.004)
 def desk():
  rounded(maple,0,0,.744,.674,.456,.038,.044,5)
+ for x in [-.289,.289]:
+  cyl(black,x,.172,.762,.014,.003,9)
+  cyl(silver,x,.172,.765,.006,.001,7)
+ box(paper,-.217,-.201,.765,.067,.022,.002)
+ box(frame,-.217,-.201,.766,.047,.006,.002)
  for s in [-1,1]:
   x=s*.271
   box(metal,x,0,.392,.042,.06,.683)
@@ -22,21 +27,43 @@ def desk():
  box(maple,0,.008,.497,.546,.399,.033)
  box(metal,0,0,.275,.518,.039,.036)
 def pupilchair():
- rounded(plastic,0,0,.439,.423,.372,.049,.06,4)
- rounded(metal,0,0,.405,.436,.385,.03,.067,4)
- box(plastic,0,.18,.727,.425,.043,.19)
+ # 深蓝色压模椅面下方是环形钢框，中间仍能看见座板。
+ rounded(plastic,0,0,.438,.419,.371,.051,.073,6)
+ rounded(plastic,0,.004,.411,.377,.319,.019,.058,6)
+ points=[]
+ for k,(u,v) in enumerate([(1,1),(-1,1),(-1,-1),(1,-1)]):
+  for j in range(6):
+   t=(k+j/5)*pi/2
+   points.append((u*.143+.062*cos(t),v*.119+.062*sin(t),.404))
+ line(metal,points+[points[0]],.014,7)
+ # 弧形靠背、背面螺帽和椅脚黑胶套
+ p=[]
+ for k in range(15):
+  x=(k-7)*.02986
+  y=.212-.031*(x/.21)**2
+  p.extend([(x,y+dy,z+.032*(1-(x/.21)**4)) for z,dy in [(.611,-.016),(.61,.01),(.787,.034),(.795,.006)]])
+ geo(plastic,p,[(k*4+j,k*4+(j+1)%4,k*4+(j+1)%4+4,k*4+j+4) for k in range(14) for j in range(4)]+[(0,1,2,3),(59,58,57,56)])
  for s in [-1,1]:
-  x=s*.18
-  line(metal,[(x,-.15,.03),(x,.15,.03),(x,.087,.393)],.019,7)
-  line(metal,[(x,-.16,.02),(x,-.12,.393),(x,.13,.397),(x,.187,.733)],.019,7)
-  box(black,x,-.149,.02,.043,.053,.041);box(black,x,.143,.021,.043,.053,.041)
-  box(silver,x,.205,.728,.021,.014,.021)
+  x=s*.177
+  box(metal,x,.001,.028,.029,.381,.028)
+  box(metal,x,-.071,.22,.029,.029,.379)
+  box(metal,x,.081,.211,.025,.027,.371)
+  box(metal,x,.081,.121,.031,.031,.179)
+  box(metal,x,.069,.382,.035,.134,.024)
+  for y in [-.178,.178]:
+   box(black,x,y,.024,.034,.048,.037)
+   box(black,x,y,.014,.036,.045,.019)
+  for z in [.241,.273]:box(frame,x+s*.016,.079,z,.003,.008,.008)
+  line(metal,[(x,.091,.389),(x,.167,.413),(x,.21,.582),(x,.223,.735)],.015,8)
+  box(black,x,.223,.738,.035,.03,.013)
+  for z in [.657,.729]:rod(silver,(x,.214,z),(x,.237,z),.01,8)
+ box(metal,0,.084,.201,.35,.023,.026)
 def upside():
  desk()
  k=len(V);pupilchair()
  for i in range(k,len(V)):
-  x,y,z=V[i];V[i]=(x,-y-.092,1.228-z)
-template('课桌',desk,.006);template('学生椅',pupilchair,.006);template('课桌 · 倒置座椅',upside,.005)
+  x,y,z=V[i];V[i]=(-x,y-.091,1.228-z)
+template('课桌',desk,.004);template('学生椅',pupilchair,.003);template('课桌 · 倒置座椅',upside,.003)
 def bookrow(idx):
  # 一排 88 cm 的图书，交替装帧、插放倾斜、烫金和纸质书签
  pos=-.43
@@ -211,7 +238,7 @@ def classfit(x,y,z,w,d,h,front='W',variant=0,hero=False):
   for q in span(-w*.369,w*.369,4):instance('双管日光灯',p,q,h-1.02,pi/2,sx=w*.739/5.78)
  instance('双管日光灯',0,board+.682,h-.98,0,2.677)
  if hero:
-  for p in [-2.475,0,2.475]:area(*pos(p,0),z+h-1.12,.53 if front in 'NS' else w*.71,w*.71 if front in 'NS' else .53,118)
+  for p in [-2.475,0,2.475]:area(*pos(p,0),z+h-1.12,.53 if front in 'NS' else w*.71,w*.71 if front in 'NS' else .53,108,(.94,.971,1))
  else:area(x,y,z+h-1.16,w*.71,d*.71,276)
 def worktable():
  rounded(maple,0,0,.762,1.421,.69,.047,.035)

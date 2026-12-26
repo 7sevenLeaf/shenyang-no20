@@ -99,8 +99,11 @@ for x in [-79,-74,-69,-62,-55,-48,50,57]:tree(x,148,R(5,8.15))
 for x in [-48,-41,-31,-23,-15,12.977,24,31.4,39,47,60,69]:
  box(earth,x,-11.87,.033,1.63,1.63,.043);tree(x,-11.87,10.78 if x==12.977 else R(6,9.6));cyl(porc,x,-11.87,.055,.201,1.36,9)
 for x in [9.308,-9.72]:tree(x,-2.771 if x>0 else -3.189,8.126 if x>0 else 7.416)
+hedgerows=[]
 for x,y,w in [(28,55,18),(-30,42,16),(30,42,16),(29,-7.5,31),(-32,-7.5,27),(-30,25.9,16),(30,25.9,16),(-52.21,147,35.7),(-24,67,17),(-54,67,28)]:
- for xx in span(x-w/2,x+w/2,int(w*2.4)):ball(leaves[pick([1,4,5,6])],xx,y+R(-.25,.25),.61,.57,.55,R(.48,.75),8,5,.24)
+ for xx in span(x-w/2,x+w/2,int(w*1.863)):
+  hedgerows.append((xx,y))
+ stop(x,y,0,w,.778,.793)
 finish('常绿树篱及行道树池')
 # 校牌前的矮灌木、碎叶与花簇
 petal=M('校牌花坛 · 月季','a23b34',.52)
@@ -116,3 +119,22 @@ def lowerhedge():
 template('花叶灌木',lowerhedge)
 for y in [-10.823,-10.377,-9.969]:
  for x in span(2.496,11.208,21):put('花叶灌木',x,y,.23,R(0,6.2),1,1,R(.79,1.167))
+# 小叶绿篱。深色内叶承接阴影，表面每簇细枝按朝向展开。
+def hedge():
+ rng=random.Random(37)
+ def at(a,r,h):return (r*cos(a),r*sin(a),h)
+ for i in range(89):
+  a=i*2.3999;r=rng.uniform(.18,.436);h=rng.uniform(.42,.924)-.87*(r-.22)
+  u,v,_=at(a,r,h)
+  line(bark,[(.017,.008,0),(u*.65,v*.65,h*.48),(u,v,h)],.009,4)
+  for j in range(7):
+   a+=2.4
+   b=a+rng.uniform(.283,.78);h1=h-.049*j
+   ma=rng.choice([0,1,5,4,1,4,0,5] if j>2 else [1,2,6,4,5,1,6])
+   geo(leaves[ma],[(u,v,h1),(u+.101*cos(a-.371),v+.101*sin(a-.371),h1+.043),
+    (u+.173*cos(a),v+.173*sin(a),h1+.099),(u+.103*cos(b),v+.103*sin(b),h1+.067),
+    (u+.115*cos(a),v+.115*sin(a),h1+.068)],[(0,1,4),(4,1,2),(0,4,3),(4,2,3)])
+template('花叶绿篱',hedge)
+rng=random.Random(182)
+for x,y in hedgerows:
+ put('花叶绿篱',x,y+rng.uniform(-.064,.068),.033,rng.uniform(0,6.28),rng.uniform(.97,1.18),rng.uniform(1.06,1.21),rng.uniform(.87,1.23))

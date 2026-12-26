@@ -5,8 +5,11 @@ from collections import defaultdict
 S=bpy.context.scene
 base=Path(__file__).resolve().parents[1] if Path(__file__).name=='export.py' else base
 # 鸟瞰默认隐藏的街景也要参与依赖图更新，否则重载工程后会得到单位矩阵。
+if S.timeline_markers:S.frame_set(2)
 for c in S.collection.children:
- if c.name.startswith('10 '):c.hide_viewport=False
+ if c.name.startswith('10 '):
+  c.hide_viewport=False
+  for o in c.objects:o.hide_viewport=False
 bpy.context.view_layer.update()
 maps=['brick_wall_11','wood_floor_worn','white_plaster_02','natural_walnut_veneer','oak_veneer_01','terrazzo_tiles','floor_tiles_04','brick_wall_09','grey_plaster_03','concrete_pavement','asphalt_04','leafy_grass','old_wooden_floor_01','rough_linen','pine_bark','stone_block_wall','jacaranda_tree','fir_tree_01']
 def record_material(m):
@@ -39,10 +42,14 @@ for j,((me,g,typ),t) in enumerate(data.items()):
  loops=read(me.loops,'vertex_index','i')
  ids=read(me.loop_triangles,'polygon_index','i')
  idx=read(me.loop_triangles,'loops','i',3)
- n=gl(read(me.polygons,'normal','f',3))
+ # 曲面沿相邻的细分面平滑，门框、盒体和窗台棱线保留硬边。
+ if typ=='structure':
+  me.shade_smooth()
+  me.set_sharp_from_angle(angle=math.radians(31))
+ n=gl(read(me.corner_normals,'vector','f',3))
  mi=np.array([m_n[m] for m in me.materials],dtype=np.int32)[read(me.polygons,'material_index','i')]
  uv=read(me.uv_layers.active.data,'uv','f',2) if me.uv_layers else np.zeros((len(loops),2),'f')
  objs.append(dict(name=me.name,g=g,kind=typ,count=len(idx),t=t))
- np.savez(raw/(str(j)+'.npz'),p=v[loops],tri=idx,uv=uv,m=mi[ids],n=n[ids],face=ids)
+ np.savez(raw/(str(j)+'.npz'),p=v[loops],tri=idx,uv=uv,m=mi[ids],n=n,face=ids)
 (raw/'scene.json').write_text(json.dumps(objs,ensure_ascii=False),encoding='utf8')
 print('网页场景',len(objs),'批次',sum(s['count'] for s in objs),'个三角形',flush=True)

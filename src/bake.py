@@ -147,6 +147,7 @@ def compile_web(rt):
  total=0;totalpts=0;seen={}
  for i,o in enumerate(scene):
   a=read(i)
+  assert a['n'].shape==a['p'].shape, '请用 Blender 重新导出含顶点法线的网页场景'
   size,area=outlines(a);ma=a['m']
   keep=simplify(o,a['tri'],size,area,ma)
   kind=o['kind'];detail=kind in ['detail','ceiling','字'];vegetation=kind=='tree'
@@ -177,6 +178,7 @@ def compile_web(rt):
    grain=(area<minor)|(size<.071)
    if o['name'].startswith('双管'):grain=(area<.009)|(size<.093)
    if o['name'].startswith(('车木','苏铁','吊盆','花叶')):grain=(size<.057)
+   if o['name'].startswith('花叶绿篱'):grain=(a['face']%4!=0)
    grade=np.where(grain&(grade==0),2,grade)
   keys=classes*4+grade
   for k in np.unique(keys[keep]):
@@ -191,9 +193,9 @@ def compile_web(rt):
     rawtri=a['tri'][ix]
     ids,r=np.unique(rawtri.ravel(),return_inverse=True)
     r=r.reshape(-1,3);p=a['p'][ids];uv=a['uv'][ids]
-    n=np.zeros_like(p);m=np.zeros(len(p),'i');diameter=np.zeros(len(p),'f')
+    n=a['n'][ids];m=np.zeros(len(p),'i');diameter=np.zeros(len(p),'f')
     for j in range(3):
-     n[r[:,j]]=a['n'][ix];m[r[:,j]]=ma[ix];diameter[r[:,j]]=size[ix]
+     m[r[:,j]]=ma[ix];diameter[r[:,j]]=size[ix]
     ao=np.ones(len(ids),'f')
     if static and o['g'] not in ('06','10') and level!=3:
      center=np.zeros_like(p)
@@ -212,10 +214,11 @@ def compile_web(rt):
    if kind=='ceiling':distance=26
    if kind=='detail':distance=35 if len(o['t'])<220 else 23
    if kind=='window':distance=240
-   if kind=='字' and o['g'] not in ['02','04']:distance=24
+   if kind=='字' and o['g'] not in ['02','04']:distance=72 if o['g']=='03' else 33
    if o['name'].startswith(('铸铁','水杯','一摞','束起','书排','吊盆','花叶','奖杯','挂钟','车木','中国结','课堂','课桌','学生椅')):distance=20
    if o['name'].startswith(('苏铁','课桌 ·','书架','教师讲台','讲台 ·','报告厅 ·','公示栏')):distance=39
-   if o['name'].startswith('白柱'):distance=270
+   if o['name'].startswith('花叶绿篱'):distance=72
+   if o['name'].startswith(('白柱','伸缩门')):distance=270
    if kind=='detail' and level==2:
     distance=7.1 if o['name'].startswith(('书排','课桌','学生椅','阅览','铸铁','报告厅')) else 10.8
    draw.append([gid,o['g'],kind,distance,level==3,o['t']])

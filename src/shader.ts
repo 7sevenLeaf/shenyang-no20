@@ -39,7 +39,9 @@ precision highp sampler3D;
 uniform vec3 cameraPosition;
 uniform sampler2D materials;
 uniform sampler2D floorMap;
-uniform vec4 floorBase,floorRect;
+uniform vec4 floorBase,floorRect,outsideBase,outsideRect,entryBase,entryRect;
+uniform sampler2D wall;
+uniform float wallX,wallPass;
 uniform sampler2D reflected;
 uniform vec2 viewSize;
 uniform float mirrorPass;
@@ -104,6 +106,7 @@ vec3 detail(vec3 N,vec3 mapN,float weight){
 }
 void main(){
  if(mirrorPass<-.5&&wPos.y<floorBase.z+.026)discard;
+ if(wallPass<-.5&&wPos.x<wallX+.008)discard;
  vec4 base=texelFetch(materials,ivec2(0,material),0);
  vec4 props=texelFetch(materials,ivec2(1,material),0);
  vec4 tint=texelFetch(materials,ivec2(2,material),0);
@@ -114,6 +117,20 @@ void main(){
  vec3 L=sunBasis[0];
  bool floorZone=abs(wPos.y-floorBase.z)<.036&&n.y>.94&&mirrorPass>=0.;
  float contact=1.;
+ if(wPos.y>-.15&&wPos.y<.104&&n.y>.93){
+  vec2 q=(wPos.xz-outsideBase.xy)*outsideBase.z;
+  if(min(q.x,q.y)>=0.&&all(lessThan(q,outsideRect.zw))){
+   vec2 dims=vec2(textureSize(floorMap,0));
+   float a=texture(floorMap,(q+outsideRect.xy)/dims).r;
+   vec2 t=(wPos.xz-entryBase.xy)*entryBase.z;
+   vec2 border=min(t,entryRect.zw-t);
+   if(min(border.x,border.y)>0.){
+    float b=texture(floorMap,(t+entryRect.xy)/dims,.45).r;
+    a=mix(a,b,smoothstep(0.,13.,min(border.x,border.y)));
+   }
+   contact=pow(a,2.13);
+  }
+ }
  if(floorZone){
   vec2 q=(wPos.xz-floorBase.xy)*floorBase.w;
   if(min(q.x,q.y)>=0.&&all(lessThan(q,floorRect.zw))){
@@ -122,7 +139,7 @@ void main(){
    contact=pow(shadeAtFoot,1.83);
   }
  }
- vec3 pos=(wPos+n*.36-volumeOrigin)/volumeSpan;
+ vec3 pos=(wPos+n*.36-volumeOrigin)/volumeSpan+.5/vec3(textureSize(volume,0));
  vec2 vi=texture(volume,pos).rg;
  if(any(greaterThan(pos,vec3(1.)))||any(lessThan(pos,vec3(0.))))vi=vec2(.78,1.);
  float fill=mix(.81,vi.r*1.47,baked);
@@ -169,7 +186,11 @@ void main(){
  #endif
  vec3 result=curve(outcolor*exposure);
  #ifndef GLASS
- if(floorZone&&mirrorPass>.5&&rough<.48){
+ if(wallPass>.5&&metal>.94&&rough<.06){
+  vec2 uv=gl_FragCoord.xy/viewSize;
+  result=mix(result,texture(wall,vec2(1.-uv.x,uv.y)).rgb,vec3(.888,.904,.914));
+ }
+ if(floorZone&&mirrorPass>.5&&rough<.48&&wallPass>=0.){
   vec2 uv=gl_FragCoord.xy/viewSize;
   uv.y=1.-uv.y;
   vec2 drift=n.xz*vec2(.14,.12);

@@ -135,7 +135,10 @@ def typeset():
   me.transform(Matrix.Translation(-Vector((hi+lo)*.5)))
   for coll,x,y,z,w,h,f in instances:
    ob=bpy.data.objects.new(o.name,me);coll.objects.link(ob);ob.location=world((x,y,z))
-   ob.rotation_euler=(0,0,0) if f=='UP' else (pi/2,0,-yaw(f));ob.scale=(w/max(hi[0]-lo[0],.001),h/max(hi[1]-lo[1],.001),1)
+   side,roll=f if isinstance(f,tuple) else (f,0)
+   ob.rotation_euler=(0,0,0) if side=='UP' else (pi/2,0,-yaw(side))
+   if roll:ob.rotation_euler.rotate_axis('Z',roll)
+   ob.scale=(w/max(hi[0]-lo[0],.001),h/max(hi[1]-lo[1],.001),1)
    ob['用途']='字'
   bpy.data.objects.remove(o,do_unlink=True)
  for cu in list(bpy.data.curves):

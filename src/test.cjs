@@ -3,10 +3,10 @@ const assert=require('node:assert/strict')
 const fs=require('node:fs')
 const {gunzipSync}=require('node:zlib')
 const {buildSync}=require('esbuild')
-const bundle=buildSync({stdin:{contents:"export * from './src/walk';export * from './src/tours';",resolveDir:process.cwd(),loader:'ts'},platform:'node',bundle:true,format:'cjs',write:false})
+const bundle=buildSync({stdin:{contents:"export * from './src/walk';export * from './src/tours';export * from './src/approach';",resolveDir:process.cwd(),loader:'ts'},platform:'node',bundle:true,format:'cjs',write:false})
 const lib={exports:{}}
 new Function('module',bundle.outputFiles[0].text)(lib)
-const {Campus,tours,pathFor}=lib.exports
+const {Campus,tours,pathFor,TourWalk,circuitId,heading,look,flat,angle}=lib.exports
 const nav=require('../docs/walk.json'),campus=new Campus(nav)
 const read=name=>fs.readFileSync('docs/'+name)
 const unzip=name=>gunzipSync(read(name))
@@ -79,9 +79,10 @@ test('光照、地面阴影和带透明轮廓的枝叶均可读取',()=>{
  const [x,y,z]=model.volume
  assert.equal(unzip('light.bin.gz').length,x*y*z*2)
  assert.equal(unzip('sun.bin.gz').length,model.sun[12]**2*2)
- const {size,unit,offsets}=require('../docs/maps/floor.json')
+ const {size,offsets}=require('../docs/maps/floor.json')
  assert.deepEqual(dimensions('maps/floor.webp'),size)
- for(const [a,b,z,,u,v,w,h] of offsets)assert.ok(w>0&&h>0&&u>=0&&v>=0&&u+w<=size[0]&&v+h<=size[1]&&unit>0)
+ assert.ok(offsets.some(t=>t[3]===4&&t[8]===1/32)&&offsets.some(t=>t[3]===3&&t[8]===1/8))
+ for(const [a,b,z,,u,v,w,h,unit] of offsets)assert.ok(w>0&&h>0&&u>=0&&v>=0&&u+w<=size[0]&&v+h<=size[1]&&unit>0)
  assert.ok(dimensions('maps/sky.webp')[0]>=1024)
  assert.equal(model.maps.length,18)
  for(let i=0;i<model.maps.length;i++){
@@ -121,7 +122,7 @@ test('从北五马路直达中厅，不能穿过石球、墙壁或楼板',()=>{
 })
 
 test('每条自动参观路线都可以步行到达和原路返回',()=>{
- assert.equal(tours.length,12)
+ assert.equal(tours.length,13)
  for(const t of tours){
   const path=pathFor(campus,t)
   assert.equal(campus.place(path.at(-1).p)[0],t.to,t.title)
@@ -155,4 +156,74 @@ test('红楼双楼梯、西侧蓝瓦楼、高二楼、南楼可逐层上下',()=
    path.reverse()
   }
  }
+})
+
+test('全程和分段参观在手机及电脑帧率下可连续走完，进门前已朝向门内',()=>{
+ for(const rates of [[1/60],[.22,.061,.11,.19,.042,.178]]){
+  for(const [i,t] of tours.entries()){
+   const w=new TourWalk(campus,t)
+   let feet=campus.spawn(t.from)
+   const [,loc,target]=nav.stations[t.from-7]
+   let [yaw,pitch]=look(loc,target)
+   if(t.from===13){
+    const entry=campus.spawn(7)
+    yaw=heading(entry[0]-feet[0],entry[1]-feet[1]);pitch=.096
+   }
+   const places=new Set([t.from])
+   let secs=0,step=0
+   while(!w.done&&secs<675){
+    const dt=rates[step++%rates.length]
+    const last=feet,dir=yaw
+    ;({feet,yaw,pitch}=w.step(feet,yaw,pitch,dt))
+    secs+=dt
+    assert.ok(flat(feet,last)<dt*2.65+.002,t.title+' 位置跳变')
+    assert.ok(Math.abs(angle(yaw-dir))<1.42*dt+.0001,t.title+' 视角跳变')
+    assert.ok(!campus.solid(...feet),t.title+' 进入了障碍物')
+    places.add(campus.place(feet)[0])
+    if(i===0&&feet[1]>10.65&&feet[1]<11.55&&feet[0]<-19){
+     const x=feet[0]+(11.59-feet[1])*Math.tan(yaw)
+     assert.ok(x>-21.75&&x<-20.85&&Math.cos(yaw)>0,'进教室时朝向了门框 '+x)
+    }
+   }
+   assert.ok(w.done,t.title+' 参观未完成')
+   assert.deepEqual(feet,w.path.at(-1).p)
+   if(i===circuitId){
+    assert.deepEqual([...places].sort((a,b)=>a-b),nav.stations.map((_,j)=>j+7))
+    assert.ok(secs>550&&secs<625,'请同步修改全程参观时间')
+    assert.ok(flat(feet,campus.spawn(t.from))<.01)
+   }
+  }
+ }
+})
+
+test('点到可见地面会沿过道绕开石球、桌椅和书架，也可以上台阶',()=>{
+ const {advance,floorPath,eye}=lib.exports
+ function aim(p,q){
+  const ray=q.map((v,i)=>v-p[i]-(i===2?eye:0))
+  return floorPath(campus,p,p[2],ray.map(v=>v/Math.hypot(...ray)))
+ }
+ for(const [start,end] of [
+  [[.275,-14.4,-.114],[.275,-5.78,.023]],
+  [campus.spawn(9),[-8.886,20.579,1.08]],
+  [campus.spawn(12),[4.319,14.659,5.3]],
+  [campus.spawn(20),[49.167,60.535,1.08]],
+  [campus.spawn(23),[-19.252,162.641,.337]],
+  [campus.spawn(24),[1.744,175.001,.337]],
+  [[0,-7.3,.023],[0,1.41,1.08]],
+  [[6.69,4.32,3.19],[6.69,9.66,1.08]]
+ ]){
+  for(const dt of [.016,.121]){
+   let p=start,path=aim(p,end)
+   assert.ok(path.length>=(campus.straight(p,end)?1:2),'没有通向 '+end+' 的路线')
+   for(let j=0;path.length&&j<950;j++){
+    const q=advance(campus,p,path,dt*2.18)
+    assert.ok(!campus.solid(...q)&&flat(p,q)<dt*2.18+.0001,'行走越界')
+    p=q
+   }
+   assert.ok(Math.hypot(...end.map((v,i)=>v-p[i]))<.046,'没有走到目标 '+end+'，停在 '+p)
+  }
+ }
+ const p=[-19.14,9.91,1.08]
+ assert.deepEqual(floorPath(campus,p,p[2],[0,.8,.6]),[])
+ assert.ok(aim(p,[-19.14,13.55,1.08]).every(q=>q[1]<11.4),'不能隔墙选择位置')
 })

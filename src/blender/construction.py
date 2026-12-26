@@ -46,7 +46,7 @@ def trim(f,k,u,z,w,h,t,style=0,curt=False,heat=False,grid=False):
  if heat:
   onwall('铸铁暖气',{'S':'N','W':'E','N':'S','E':'W'}[f],k,u,z-.715,.15+t*.5,sx=min(w/1.72,1.13))
  if curt=='blind':
-  hh=R(.55,1.95)
+  hh=R(1.63,2.549) if 8<k<8.31 else R(.55,1.95)
   p(cream,0,h-hh/2,w-.044,hh,.019,inner+.068)
   p(walnut,0,h-hh,w,.024,.023,inner+.067)
   p(oak,w*.48,h*.53,.014,h*.87,.015,inner+.07)
