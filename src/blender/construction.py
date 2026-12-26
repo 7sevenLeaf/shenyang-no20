@@ -23,15 +23,17 @@ def radiator_parts():
   cyl(silver,x,0,.52,.021,.04)
   line(white,[(x,0,.08),(x,0,-.04),(x,-.156,-.04)],.019)
 template('铸铁暖气',radiator_parts,.002)
-def drape_parts():
+celadon=M('教室 · 青绿布帘','9abcac',.87,0,'rough_linen',1.12,.43)
+def drape_parts(cloth=curtain):
  vs=[];n=53
  for z,s,w in [(0,.05,.3),(.1,.06,.29),(.37,.13,.21),(1.02,.19,.095),(1.4,.12,.21),(2.25,.03,.29),(2.9,0,.32),(3.25,0,.32)]:
   for i in range(n):
    t=i/(n-1)
    vs.append((w*(t-.5)+s,.057*sin(t*pi*13+z*.43)+.021*sin(41*t+z),z+.02*cos(t*6+z)))
- geo(curtain,vs,[(k*n+j,k*n+j+1,k*n+j+n+1,k*n+j+n) for k in range(7) for j in range(n-1)])
+ geo(cloth,vs,[(k*n+j,k*n+j+1,k*n+j+n+1,k*n+j+n) for k in range(7) for j in range(n-1)])
  cyl(cream,.19,0,.96,.089,.086,12)
 template('束起的窗帘',drape_parts)
+template('束起的青绿窗帘',lambda:drape_parts(celadon))
 def trim(f,k,u,z,w,h,t,style=0,curt=False,heat=False,grid=False):
  def p(m,x,a,b,c,d,e):wall(f,k,u+x,z+a,b,d,c,m,e)
  onwall('窗扇'+str(style),f,k,u,z,.006,w/1.6,1,h/2.5)
@@ -54,7 +56,7 @@ def trim(f,k,u,z,w,h,t,style=0,curt=False,heat=False,grid=False):
   p(silver,0,h+.249,w+.945,.028,.065,inner-.239)
   for s in [-1,1]:
    p(silver,(w*.5+.335)*s,h+.245,.037,.044,.28,inner-.128)
-   onwall('束起的窗帘',f,k,u+s*(w*.5+.065),z-.62,inner-.245,sx=s*(-1 if f in ('S','W') else 1),sz=(h+.88)/3.25)
+   onwall('束起的青绿窗帘' if f=='S' and k<22 and s==-1 else '束起的窗帘',f,k,u+s*(w*.5+.065),z-.62,inner-.245,sx=s*(-1 if f in ('S','W') else 1),sz=(h+.88)/3.25)
    for j in [-.12,-.06,0,.06,.12]:
     p(silver,s*(w*.5+.065)+j,h+.198,.016,.11,.023,inner-.24)
  if grid:

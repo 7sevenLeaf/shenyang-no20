@@ -6,8 +6,8 @@ import sys, time
 time_origin=time.time()
 root=Path(__file__).resolve().parent/'src'/'blender'
 args=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else ['2400','48','save']
-for part in ('core','materials','legacy','construction','furniture','reading','main','gate',
-             'grounds','auditorium','annex','east','south','garden','street','studio','record','delivery'):
+for part in ('core','materials','legacy','construction','prints','furniture','reading','main','gate',
+             'grounds','auditorium','arts','annex','east','south','garden','street','studio','record','delivery'):
  path=root/(part+'.py')
  if path.exists():
   print('构建',part,round(time.time()-time_origin,2),flush=True)

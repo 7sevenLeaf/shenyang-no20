@@ -23,7 +23,7 @@ def branch_material(name,atlas,gain):
  out=node('MixShader',325,724);link(cut.outputs[0],out.inputs[0]);link(tr.outputs[0],out.inputs[1]);link(mix.outputs[0],out.inputs[2])
  target=n.get('Material Output');target.location=654,717;link(out.outputs[0],target.inputs[0])
  return m
-sprays=[branch_material('复叶枝梢 '+str(i),'jacaranda_tree',gain) for i,gain in enumerate([(.69,.802,.812),(.49,.608,.54),(.858,.926,.792),(.917,1.057,.794),(.435,.545,.477)])]
+sprays=[branch_material('复叶枝梢 '+str(i),'jacaranda_tree',gain) for i,gain in enumerate([(.704,.847,.805),(.49,.608,.54),(.858,.926,.792),(.954,1.102,.875),(.435,.545,.477)])]
 needles=[branch_material('针叶枝梢 '+str(i),'fir_tree_01',gain) for i,gain in enumerate([(.492,.702,.539),(.623,.843,.725),(.417,.596,.474)])]
 def prototype(i):
  rng=random.Random(418+i);rr=rng.uniform;ch=rng.choice
@@ -80,7 +80,16 @@ foliage_uv={}
 trees=[prototype(i) for i in range(8)]
 def tree(x,y,h,pine=False):
  stop(x,y,0,.409,.411,h*.54)
- src=trees[random.randint(5,7) if pine else random.randint(0,4)];o=bpy.data.objects.new(src.name.split('.')[0],src.data);C.objects.link(o);o.location=world((x,y,.08));o.rotation_euler.z=R(0,2*pi);o.scale=(h/10.6,h/10.6,h/9)
+ # 树池边框与树篦，避免行道树直接穿过铺砖。
+ if (abs(x)==17.5 and 30<=y<=53) or (abs(y-68.41)<.01) or (x==62 and y>52):
+  box(earth,x,y,.021,1.17,1.17,.018)
+  for s in (-1,1):
+   box(grey,x+.613*s,y,.055,.092,1.309,.083)
+   box(grey,x,y+.613*s,.055,1.137,.092,.083)
+  for a in span(-.57,.57,19):
+   clearance=.299 if abs(a)<.24 else 0
+   for s in (-1,1):box(frame,x+a,y+s*(.281+clearance*.5),.046,.028,.563-clearance,.021)
+ src=trees[random.randint(5,7) if pine else random.randint(0,4)];o=bpy.data.objects.new(src.name.split('.')[0],src.data);C.objects.link(o);o.location=world((x,y,.006));o.rotation_euler.z=R(0,2*pi);o.scale=(h/10.6,h/10.6,h/9)
 for o in trees:C.objects.unlink(o)
 for s in [-1,1]:
  for x in (18.5,24,31,39,46,52):tree(x*s,-5.6,R(6,10),x in [18.5,24])
@@ -98,7 +107,21 @@ for x in (-84,-77,52,59):tree(x,175.89,R(5.5,8.4))
 for x in [-79,-74,-69,-62,-55,-48,50,57]:tree(x,148,R(5,8.15))
 for x in [-48,-41,-31,-23,-15,12.977,24,31.4,39,47,60,69]:
  box(earth,x,-11.87,.033,1.63,1.63,.043);tree(x,-11.87,10.78 if x==12.977 else R(6,9.6));cyl(porc,x,-11.87,.055,.201,1.36,9)
-for x in [9.308,-9.72]:tree(x,-2.771 if x>0 else -3.189,8.126 if x>0 else 7.416)
+for x in [9.014,-10.963]:
+ tree(x,-3.481 if x>0 else -2.843,9.821 if x>0 else 10.272)
+ o=C.objects[-1]
+ o.scale.x*=1.215;o.scale.y*=1.066
+# 照片中，门房屋顶后方还露出沿街树冠。调整树干位置，避开门卫室实体。
+tree(-7.931,-2.541,9.638)
+o=C.objects[-1];o.scale.x*=1.126
+# 旗台两侧的阔叶树遮住两翼，给台阶和通道让出净宽。
+for xx,yy,height in [(13.835,60.527,11.87),(18.721,60.331,10.86),(23.881,60.242,10.73),(29.63,60.128,11.51)]:
+ tree(xx,yy,height)
+ for s in [-1,1]:
+  box(grey,xx+s*.784,yy,.148,.118,1.672,.249)
+  box(grey,xx,yy+s*.784,.148,1.453,.118,.249)
+ box(earth,xx,yy,.107,1.451,1.45,.177)
+ stop(xx,yy,0,1.59,1.61,.292)
 hedgerows=[]
 for x,y,w in [(28,55,18),(-30,42,16),(30,42,16),(29,-7.5,31),(-32,-7.5,27),(-30,25.9,16),(30,25.9,16),(-52.21,147,35.7),(-24,67,17),(-54,67,28)]:
  for xx in span(x-w/2,x+w/2,int(w*1.863)):

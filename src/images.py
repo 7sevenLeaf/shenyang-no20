@@ -26,9 +26,20 @@ def app():
    source=base/(n+'.png') if i!=27 else base/'南楼近景.png'
    encode(source,out/f'{i}.webp',2432,90)
    encode(source,out/'preview'/f'{i}.webp',428,78)
+ if 'crowns' in sys.argv:
+  # 保留树木枝梢的半透明边缘，8 个方向 × 10 个原型。每格 256 像素。
+  sheet=Image.new('RGBA',(2048,2560))
+  for page in range(2):
+   with Image.open(base/'tmp/crowns'/f'{page}.png') as im:
+    assert im.size==(4096,2560)
+    sheet.paste(im.resize((2048,1280),Image.Resampling.LANCZOS),(0,page*1280))
+  sheet.save(out/'maps/crowns.webp',quality=92,method=5)
+ if 'maps' in sys.argv or 'print' in sys.argv:
+  encode(base/'tmp/assets/campus_print.png',out/'maps/18.webp',3072,96)
  if 'maps' in sys.argv:
   names=json.loads((base/'tmp/data/meta.json').read_text(encoding='utf8'))['maps']
   for i,name in enumerate(names):
+   if name=='campus_print':continue
    if name in ('jacaranda_tree','fir_tree_01'):
     with Image.open(base/'tmp/assets'/(name+'-diff.jpg')) as color, Image.open(base/'tmp/assets'/(name+'-alpha.jpg')) as mask:
      layer=color.convert('RGBA')

@@ -1,24 +1,24 @@
 # 沈阳市第二十中学 · 北五马路 41 号
 
-[走遍老校区](https://7sevenleaf.github.io/shenyang-no20/?v=5#tour/12)　·　[从校门走进教室](https://7sevenleaf.github.io/shenyang-no20/?v=5#tour/0)　·　[自由漫游](https://7sevenleaf.github.io/shenyang-no20/?v=5#walk/13)　·　[高清全景](https://7sevenleaf.github.io/shenyang-no20/?v=5#pano/13)　·　[鸟瞰校园](https://7sevenleaf.github.io/shenyang-no20/?v=5#orbit/0)　·　[下载 Blender 工程](https://raw.githubusercontent.com/7sevenLeaf/shenyang-no20/main/%E6%B2%88%E9%98%B3%E5%B8%82%E7%AC%AC%E4%BA%8C%E5%8D%81%E4%B8%AD%E5%AD%A6%C2%B7%E5%8C%97%E4%BA%94%E9%A9%AC%E8%B7%AF41%E5%8F%B7.blend)
+[走遍老校区](https://7sevenleaf.github.io/shenyang-no20/?v=6#tour/12)　·　[从校门走进教室](https://7sevenleaf.github.io/shenyang-no20/?v=6#tour/0)　·　[自由漫游](https://7sevenleaf.github.io/shenyang-no20/?v=6#walk/13)　·　[高清全景](https://7sevenleaf.github.io/shenyang-no20/?v=6#pano/13)　·　[鸟瞰校园](https://7sevenleaf.github.io/shenyang-no20/?v=6#orbit/0)　·　[下载 Blender 工程](https://raw.githubusercontent.com/7sevenLeaf/shenyang-no20/main/%E6%B2%88%E9%98%B3%E5%B8%82%E7%AC%AC%E4%BA%8C%E5%8D%81%E4%B8%AD%E5%AD%A6%C2%B7%E5%8C%97%E4%BA%94%E9%A9%AC%E8%B7%AF41%E5%8F%B7.blend)
 
-[![北五马路上的红楼正门](docs/13.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=5#pano/13)
+[![北五马路上的红楼正门](docs/13.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=6#pano/13)
 
-从北五马路走上门廊台阶，穿过红楼中厅，沿着挂有“肃静”牌的走廊走进教室。点“自动参观”就能体验这段约 48 秒的路程。在“选路线”里点“走遍老校区”，约 10 分钟可以走过全部 21 个地点，再回到北五马路。途中能暂停、转头，也可随时自己走。
+从北五马路走上门廊台阶，穿过红楼中厅，沿着挂有“肃静”牌的走廊走进教室。点“自动参观”就能体验这段约 48 秒的路程。在“选路线”里点“走遍老校区”，约 11 分半可以走过全部 26 个地点，再回到北五马路。途中能暂停、转头，也可随时自己走。
 
 电脑用方向键或 W、A、S、D 行走，拖动转头，按住 Shift 快走。也可以用 J、L 左右转头，I、K 抬头低头。手机用左侧摇杆移动，右侧滑动转头。点近处的地面可绕开桌椅前进。左下角的地点名可以直接换位置。切换到附近的高清全景环看后，回到自由漫游可以从原处接着走。
 
-| [老楼走廊](https://7sevenleaf.github.io/shenyang-no20/?v=5#pano/8) | [教室](https://7sevenleaf.github.io/shenyang-no20/?v=5#pano/9) | [图书角](https://7sevenleaf.github.io/shenyang-no20/?v=5#pano/10) |
+| [老楼走廊](https://7sevenleaf.github.io/shenyang-no20/?v=6#pano/8) | [教室](https://7sevenleaf.github.io/shenyang-no20/?v=6#pano/9) | [图书角](https://7sevenleaf.github.io/shenyang-no20/?v=6#pano/10) |
 | --- | --- | --- |
-| [![老楼走廊](docs/preview/8.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=5#pano/8) | [![教室](docs/preview/9.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=5#pano/9) | [![图书角](docs/preview/10.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=5#pano/10) |
-| [图书馆](https://7sevenleaf.github.io/shenyang-no20/?v=5#pano/23) | [报告厅](https://7sevenleaf.github.io/shenyang-no20/?v=5#pano/17) | [操场](https://7sevenleaf.github.io/shenyang-no20/?v=5#pano/15) |
-| [![图书馆](docs/preview/23.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=5#pano/23) | [![报告厅](docs/preview/17.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=5#pano/17) | [![操场](docs/preview/15.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=5#pano/15) |
+| [![老楼走廊](docs/preview/8.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=6#pano/8) | [![教室](docs/preview/9.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=6#pano/9) | [![图书角](docs/preview/10.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=6#pano/10) |
+| [图书馆](https://7sevenleaf.github.io/shenyang-no20/?v=6#pano/23) | [报告厅](https://7sevenleaf.github.io/shenyang-no20/?v=6#pano/17) | [操场](https://7sevenleaf.github.io/shenyang-no20/?v=6#pano/15) |
+| [![图书馆](docs/preview/23.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=6#pano/23) | [![报告厅](docs/preview/17.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=6#pano/17) | [![操场](docs/preview/15.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=6#pano/15) |
 
 ## 复原范围
 
-这是北五马路老校区的独立三维复原。主要参考 2020 至 2024 年公开的校园风貌，也用早期影像核对历史建筑细节。网页提供第一人称行走、1 条全程路线和 12 条分段路线、21 个全景地点和 28 张高清渲染图。全景由 Blender Cycles 渲染，实时漫游按观察距离简化细部，光照和反射也有区别。
+这是北五马路老校区的独立三维复原。主要参考 2020 至 2024 年公开的校园风貌，也用早期影像核对历史建筑细节。网页提供第一人称行走、1 条全程路线和 18 条分段路线、26 个全景地点和 33 张高清渲染图。全景由 Blender Cycles 渲染，实时漫游按观察距离简化细部，光照和反射也有区别。
 
-公开资料中没有完整的实测室内图。层高、房间排列、图书角与楼梯的连接、侧楼内部、部分场馆位置、绿化及周边街景含推估。教室和实验室等空间采用代表性陈设，未覆盖所有用房。这里的路线仅适用于模型。
+公开资料中没有完整的实测室内图。层高、房间排列、图书角与楼梯的连接、侧楼内部、部分场馆位置、绿化及周边街景含推估。教室和实验室等空间采用代表性陈设，未覆盖所有用房。[校园介绍](https://finance.sina.cn/2024-05-31/detail-inawzxzq4306447.d.html)提到艺术教室、录播教室和演播厅。模型把这三类空间放在西侧蓝瓦楼，位置、设备和陈设均为示意。陀螺园的雕塑造型和方位也属推估。教室、走廊和门廊展板的版式参考公开照片，画面上的短文和线描为本项目原创，属于示意内容。这里的路线仅适用于模型。
 
 ## 参考资料
 
@@ -29,7 +29,7 @@
 
 ## 打开工程
 
-使用 Blender 5.3 制作，材质与环境贴图已打包，文字已转为网格。时间轴的第 1 至 28 帧各对应一个机位。按左右方向键切换，日照、曝光和街景会一起调整。按小键盘 0 回到相机，按 F12 渲染。“建模依据与视角”中列出了各机位和参考资料。
+使用 Blender 5.3 制作，材质与环境贴图已打包，文字已转为网格。时间轴的第 1 至 33 帧各对应一个机位。按左右方向键切换，日照、曝光和街景会一起调整。按小键盘 0 回到相机，按 F12 渲染。“建模依据与视角”中列出了各机位和参考资料。
 
 本地浏览可在项目目录运行 `python -m http.server 8000 --bind 127.0.0.1 -d docs`，然后打开 [本地网页](http://127.0.0.1:8000/)。修改网页后用 Node.js 22 执行 `npm ci`、`npm run build`、`npm test`。
 

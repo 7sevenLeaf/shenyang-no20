@@ -106,10 +106,19 @@ export class Campus {
    }
    if(f>2||x< -37.34)return here(23,'南楼 '+f+' 层')
    if(y>=167)return here(24)
+   if(f===1&&x>-29.48&&x<=-21.56&&y>155.55&&y<165.64)return here(32)
    return here(23)
   }
   if(x>=42.78&&x<55.16&&y>40.39&&y<69.03&&z>.5)return here(20)
-  if(x>=-69&&x< -15&&y>56.8&&y<65.72&&z>.5)return here(19,'西侧蓝瓦楼')
+  if(x>=-69&&x< -15&&y>56.8&&y<65.72&&z>.5){
+   if(z<2){
+    if(x>-51.68&&x< -39.492)return here(28)
+    if(x>-62.098&&x< -51.68)return here(29)
+    if(x>-32.814&&x< -22.267)return here(30)
+   }
+   return here(x< -51.68?29:x> -32.814?30:28,z>2?'蓝瓦楼二层':'西侧蓝瓦楼')
+  }
+  if(x>=-40.83&&x<=-18.82&&y>24.4&&y<51.54&&z<.26)return here(31)
   if(a<=9.3&&y>=30&&y<=62.88&&z>.5)return here(17)
   if(a<10.51&&y>62.88&&y<67.2&&z>.21)return here(18)
   if(z>.86&&a<=54.57&&y<51){

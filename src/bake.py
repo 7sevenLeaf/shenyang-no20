@@ -23,7 +23,7 @@ nav=json.loads((base/'tmp/walk.json').read_text(encoding='utf8'))
 mats=meta['materials']
 transparent=np.array([v[7]>0 for v in mats])
 glow=np.array([v[6]>0 for v in mats])
-spray=np.array([v[8]>=16 for v in mats])
+spray=np.array([16<=v[8]<=17 for v in mats])
 # 常用批次
 def read(i):
  with np.load(raw/(str(i)+'.npz')) as f:return {name:f[name] for name in f.files}
@@ -130,8 +130,50 @@ def simplify(o,idx,major,minor,ma):
  if o['name'].startswith(('书排','蓝色储物','后墙蓝色','阅读','花叶')):return (major>.034)
  if o['kind']=='detail':return (major>.019)
  return (major>.016)|(minor>.008)
+def occluding_faces(o,a):
+ # 从封闭墙面、楼板中取矩形。玻璃、镂空树叶和不规则的拱券都留空。
+ if o['g'] in ('10','06','07','08'):return []
+ ids=a['face'];ma=a['m'];v=a['p'][a['tri']]
+ i=np.flatnonzero((ids[1:]==ids[:-1])&(~transparent[ma[:-1]])&(~spray[ma[:-1]]))
+ if not len(i):return []
+ i=i[(np.bincount(ids)[ids[i]]==2)]
+ q=np.concatenate((v[i],v[i+1]),axis=1);lo=q.min(1);hi=q.max(1)
+ dims=hi-lo;short,med,longest=np.sort(dims,axis=1).T
+ good=(short<.0001)&(med>.29)&(longest>1.02)&(med*longest>1.2)
+ # 四角必须在包围盒角点上，两张三角面组成的面积必须刚好铺满矩形。
+ good&=np.minimum(hi[:,None]-q,q-lo[:,None]).max((1,2))<.0001
+ v=v[np.column_stack((i,i+1))]
+ cross=np.cross(v[:,:,1]-v[:,:,0],v[:,:,2]-v[:,:,0])
+ good&=np.abs(np.linalg.norm(cross.sum(1),axis=1)-2*med*longest)<.00014*med*longest
+ good&=(np.max(q,axis=1)-np.min(q,axis=1)).sum(1)>1.9
+ result=[]
+ for j in np.flatnonzero(good):
+  axis=int(np.argmin(dims[j]));r=(axis+1)%3;s=(axis+2)%3
+  corners=set((round(float(t[r]),4),round(float(t[s]),4)) for t in q[j])
+  if len(corners)!=4:continue
+  result.append([axis,lo[j,axis],lo[j,r],lo[j,s],hi[j,r],hi[j,s]])
+ return result
+
+def merge_faces(faces):
+ # 在同一平面内合并首尾相接的矩形。只允许亚毫米级的顶点量化误差。
+ records=[tuple(round(float(x),4) if j else x for j,x in enumerate(row)) for row in faces]
+ for k in range(3):
+  groups=defaultdict(list)
+  for axis,depth,left,bottom,right,top in records:
+   groups[axis,depth,bottom,top].append((left,right))
+  records=[]
+  for (axis,depth,bottom,top),ranges in groups.items():
+   spans=[]
+   for x,y in sorted(ranges):
+    if spans and x<=spans[-1][1]+.00015:spans[-1][1]=max(y,spans[-1][1])
+    else:spans.append([x,y])
+   for x,y in spans:records.append((axis,depth,bottom,x,top,y))
+ return [[a,d,x,y,w,h] for a,d,y,x,h,w in records]
+
 def compile_web(rt):
- packed=bytearray();geos=[];draw=[]
+ packed=bytearray();geos=[];draw=[];planes=[]
+ plants=json.loads((base/'tmp/crowns/plants.json').read_text(encoding='utf8'))
+ groves=[]
  def mesh(p,uv,ma,n,ao,tri):
   low=np.min(p,axis=0);high=np.max(p,axis=0);span=np.maximum(high-low,.0001)
   assert len(mats)<256
@@ -152,6 +194,8 @@ def compile_web(rt):
   keep=simplify(o,a['tri'],size,area,ma)
   kind=o['kind'];detail=kind in ['detail','ceiling','字'];vegetation=kind=='tree'
   static=kind=='structure'
+  plant=plants.get(o['name'])
+  if plant:groves.append([*plant,o['g'],o['t']])
   # 无重复结构按空间分组，家具与窗扇保持实例。
   if static:
    tt=o['t'][0]
@@ -162,13 +206,17 @@ def compile_web(rt):
    o['t']=[[0,0,0,1,0,0,0,1,0,0,0,1]]
   classes=np.zeros(len(ma),'i')
   if static:
+   planes.extend(occluding_faces(o,a))
    center=a['p'][a['tri']].mean(axis=1)
-   span=65 if o['g']=='10' else 42 if o['g'] in ('06','07','08') else 23
-   classes=np.floor(center[:,0]/span).astype('i')+np.floor(center[:,2]/span).astype('i')*53+np.floor((center[:,1]+.69)/(250 if o['g']=='10' else 10.6)).astype('i')*3000
+   span=65 if o['g']=='10' else 30 if o['g'] in ('06','07','08') else 11.75
+   classes=np.floor(center[:,0]/span).astype('i')+np.floor(center[:,2]/span).astype('i')*53+np.floor((center[:,1]-.63)/(250 if o['g']=='10' else 4.22)).astype('i')*3000
   # 根据边长简化远景。窗玻璃与实体面分开绘制。
   grade=np.where(transparent[ma],3,0)
   if static and o['g'] not in ('06','07','10'):
    grade=np.where((size<.551)&(grade==0),1,grade)
+   if o['g'] not in ('02','08'):
+    grade=np.where(((size<.128)|((area<.027)&(size<.5)))&(grade==1),4,grade)
+    grade=np.where((area<.065)&(size<2.6)&(grade==0),5,grade)
   if vegetation:
    # 枝叶按整片划分，避免远景的单片枝叶出现破洞。
    grade=np.where(spray[ma],np.where(a['face']%7<1,0,np.where(a['face']%7<3,1,2)),0)
@@ -180,11 +228,15 @@ def compile_web(rt):
    if o['name'].startswith(('车木','苏铁','吊盆','花叶')):grain=(size<.057)
    if o['name'].startswith('花叶绿篱'):grain=(a['face']%4!=0)
    grade=np.where(grain&(grade==0),2,grade)
-  keys=classes*4+grade
+  if kind=='字':
+   # 远处保留完整正面笔画，走近时再画金属字的背面与侧沿。
+   back=a['n'][a['tri']][:,:,1].mean(axis=1)<.95
+   grade=np.where(back,4,grade)
+  keys=classes*8+grade
   for k in np.unique(keys[keep]):
    ix=np.flatnonzero((keys==k)&keep)
    if not len(ix):continue
-   level=int(k%4)
+   level=int(k%8)
    geo_key=(o['name'],kind,int(k))
    if geo_key in seen:
     gid=seen[geo_key]
@@ -221,7 +273,12 @@ def compile_web(rt):
    if o['name'].startswith(('白柱','伸缩门')):distance=270
    if kind=='detail' and level==2:
     distance=7.1 if o['name'].startswith(('书排','课桌','学生椅','阅览','铸铁','报告厅')) else 10.8
-   draw.append([gid,o['g'],kind,distance,level==3,o['t']])
+   if level==4:distance=(26 if o['g'] in ('02','04') else 6.8) if kind=='字' else 19
+   if level==5:distance=79
+   draw.append([gid,o['g'],kind,distance,level==3,o['t'],plant[0] if plant else -1])
+ meta['groves']=groves
+ meta['walls']=merge_faces(planes)
+ log('遮挡面',len(planes),len(meta['walls']))
  meta.update(geometry=geos,draw=draw,coordinates=totalpts,triangles=total)
  log('场景',len(geos),totalpts,total,len(packed))
  info=js(rounded(meta)).encode();info+=b' '*(-len(info)%4)

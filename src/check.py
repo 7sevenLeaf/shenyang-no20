@@ -5,8 +5,12 @@ import numpy as np
 base=Path(__file__).resolve().parents[1]
 scene=bpy.context.scene
 pics=[i for i in bpy.data.images if i.source=='FILE' and i.users]
-assert len(pics)>=53 and all(m.packed_file and m.packed_file.size>0 for m in pics), '请重新将所有贴图打包'
+assert len(pics)>=54 and all(m.packed_file and m.packed_file.size>0 for m in pics), '请重新将所有贴图打包'
 assert all(im.filepath.startswith('//') and all(s.filepath.startswith('//') for s in im.packed_files) for im in pics),'应使用相对路径'
+assert any(im.name.startswith('campus_print.') for im in pics)
+for obj in scene.objects:
+ if obj.type=='MESH' and any(m.get('albedo')=='campus_print' for m in obj.data.materials):
+  assert obj.matrix_world.determinant()>0 and obj.data.uv_layers.active.name=='印刷版面', '展板不可反写 '+obj.name
 assert not bpy.utils.blend_paths(packed=False),'工程有未打包的外部引用'
 assert '建模依据与视角' in bpy.data.texts
 assert '北五马路41号' in scene['校址']
@@ -22,6 +26,8 @@ for mesh in bpy.data.meshes:
  assert np.isfinite(coords).all(),mesh.name
 for obj in scene.objects:
  assert all(math.isfinite(x) for v in obj.matrix_world for x in v),obj.name
+ if obj.type=='MESH' and obj.name.startswith(('油松','庭荫树')):
+  assert all(x>.25 for x in obj.scale),'树池中的行道树缩放异常 '+obj.name
 cams=sorted([o for o in scene.objects if o.type=='CAMERA'],key=lambda o:o.name)
 stations=json.loads((base/'docs/walk.json').read_text(encoding='utf8'))['stations']
 assert len(cams)==len(stations)+7

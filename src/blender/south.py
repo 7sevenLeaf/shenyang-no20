@@ -46,9 +46,9 @@ def labfit(x,y,z,h,t):
  area(x,y,z+2.918,7.836,5.84,253)
 def sofa(x,y,z,angle):
  for j in range(5):
-  for a,b,m,r,h in [(.854,1.531,arm,.047,.392),(.788,.966,black,.428,.473)]:
+  for a,b,m,r,h in [(.848,1.51,black,.002,.072),(.854,1.531,arm,.054,.379),(.788,.966,black,.428,.446)]:
    def pt(u,v):return (x+u*cos(angle+pi*v/45),y+u*sin(angle+pi*v/45))
-   pts=[pt(v,u) for v,rg in [(b,range(10)),(a,range(9,-1,-1))] for u in [i+j*9 for i in rg]]
+   pts=[pt(v,u) for v,rg in [(b,range(10)),(a,range(9,-1,-1))] for u in [i*.987+.058+j*9 for i in rg]]
    prism(m,pts,z+r,h)
    if m==arm:stop(*pt(1.171,4.5+9*j),z,.827,.786,1)
 def readingtable():
@@ -115,9 +115,17 @@ def library():
      area(u,v,zz+(3.233 if v>167 else 3.364),w/n*.743,d/m*.693,161,(.945,.974,1))
   for u in [-32.117,-28.427,-24.684,-20.953,-17.16,-13.27,-9.417,-5.55,-1.674,2.187,5.963,9.814,13.613]:
    for v in [169.179,171.177,173.283,175.269]:
+    if i==0 and -15.7<u<-.37:continue
     cyl(white,u,v,zz+3.271,.131,.055,14);cyl(lamp,u,v,zz+3.264,.098,.009,14)
     if v==171.177 and u not in [-32.117,13.613]:area(u,v,zz+3.24,.497,.487,21,(.87,.94,1))
-  box(white,-9.236,172.133,zz+3.387,48.83,8.18,.185)
+  if i:box(white,-9.236,172.133,zz+3.387,48.83,8.18,.185)
+  else:
+   for a,b in [(-33.651,-15.857),(-.373,15.179)]:
+    box(white,(a+b)/2,172.133,zz+3.387,b-a,8.18,.185)
+   for x in [-14.924,-11.355,-7.268,-3.912,-1.483]:
+    for y1 in [167.803,170.102,173.682]:
+     box(lamp,x,y1,zz+3.406,.548,.548,.056)
+     if y1==170.102:area(x,y1,zz+3.322,.548,.548,42,(.913,.955,1))
   for v in [167.961,172.61]:
    box(border,-9.217,v,zz+.006,48.845,.098,.011)
   for u in (-28.477,-20.533,-12.624,-4.097,3.533,11.41):
@@ -134,14 +142,22 @@ def library():
     if i==0:put('吊盆0',x,v,zz+1.942,R(0,pi),.73,.796,.632)
   for u in [-30.388,-26.231,-21.615,-17.556,-13.243,-8.829,-4.739,.048,4.699,9.399]:
    for v in [170.71,174.314]:
+    if i==0 and v<172 and -15.7<u<1.1:continue
     put('阅览室六人桌',u,v,zz)
     for dx in [-.838,0,.838]:
      for s in [-1,1]:put('阅览室靠背椅',u+dx,v+s*.898,zz,pi if s<0 else 0)
     if (int(u)+int(v))%3==0:put('一摞课本',u-.501,v-.409,zz+.78,R(-.217,.373))
     stop(u,v,zz,2.42,2.299,1.031)
   for u in [-15.019,-13.932,-12.85,-3.029,-1.947,-.868]:bookcase('N',166.214,u,zz,1.081,.906 if i==0 else .99,.58)
-  for v in [157.32,163.893,165.52]:
-   for u in [2.161,3.287,4.422]:bookcase('N',v,u,zz,1.113,.814,.836)
+  for v in ([163.893,165.52] if i==0 else [157.32,163.893,165.52]):
+   for u in [2.161,3.287,4.422]:
+    height=.634 if v==163.893 and i==0 else .814
+    bookcase('N',v,u,zz,1.113,height,.793)
+    if v==163.893 and i==0:
+     bookcase('S',v+.319,u,zz,1.113,height,.677)
+     put('花叶万年青',u-.337,v+.106,zz+1.283,u,.841,.736,.581)
+     put('吊盆1',u+.095,v+.024,zz+1.28,.642*u,1.193,1.083,.912)
+     put('花叶万年青',u+.321,v+.126,zz+1.29,u*1.22,.778,.631,.541)
   if i==1:continue
   for u in [-13.08,-4.84]:
    put('花叶万年青',u,167.593,zz,.48,.811,.787,.821)
@@ -149,6 +165,7 @@ def library():
   for j,u in enumerate([-30.559,-26.725,-22.895,-19.117]):
    for v in (158.159,160.227,162.245,164.353):
     put('吊盆'+str(j%2),u+.18,v,zz+1.996,R(-pi,pi),.73,.69,.584)
+  lounge(170.489,z)
   sofa(1.898,159.554,z,-pi/2)
   sofa(1.898,161.356,z,pi/2)
   for v in [159.564,161.356]:
@@ -159,7 +176,7 @@ def library():
    put('圆几',x,y,z)
    for s in [-1,1]:put('白色阅读椅',x+.594*s,y,z,-s*pi/2)
    stop(x,y,z,1.879,.693,1.031)
-  for u in [-14.83,-1.318]:
+  for u in [-15.175,-.788]:
    put('图书检索台',u,167.084,z,pi)
    stop(u,166.962,z,.671,.586,1.145)
    box(black,u,166.716,z+2.52,1.352,.076,.781)
@@ -234,7 +251,7 @@ extsteps('N',149.119,-8.037,29.351,libz,2,.341)
 for x in [-16.64,-12.21,-7.775,-3.342,1.095,5.524]:stop(x,150.63,libz,.913,1.847,6.798)
 stop(-20.21,152.46,libz,6.671,6.783,22.33)
 exec(compile((root/'south_decor.py').read_text(encoding='utf-8-sig'),'南楼石刻','exec'),globals())
-station('图书馆',(-4.97,158.175,1.763),(-10.08,165.256,3.61),16.3,.422,-1,'南楼')
+station('图书馆',(-5.205,158.285,1.665),(-10.015,165.728,3.612),15.842,.221,-1,'南楼')
 station('阅览室',(-25.318,168.305,1.917),(-12.341,173.278,1.85),19,.302,1,'南楼')
 station('实验室',(25.786,163.821,1.946),(19.136,158.565,1.768),19,.552,-1,'南楼')
 
@@ -346,7 +363,7 @@ def campus_south():
    obj.location.x=south_x-obj.location.x
    if obj.type=='MESH':
     # 对不对称的标识和钟表保留朝向。
-    if obj.name.startswith('讲台 · 黑板'):obj.rotation_euler.z=-obj.rotation_euler.z
+    if obj.name.startswith('讲台 · 黑板') or any(m.get('albedo')=='campus_print' for m in obj.data.materials):obj.rotation_euler.z=-obj.rotation_euler.z
     else:obj.scale.x*=-1;obj.rotation_euler.z*=-1
  for key,labels in texts.items():
   for i,(coll,x,y,z,w,h,face) in enumerate(labels):
@@ -360,3 +377,9 @@ def campus_south():
   n,(x,y,z),(u,v,t),*rest=stations[j]
   stations[j]=(n,(south_x-x,y,z),(south_x-u,v,t),*rest)
 campus_south()
+# 特写视点追加在原有机位之后，已分享的校园链接继续指向原地点。
+station('美术教室',(-48.222,63.712,3.186),(-45.68,58.791,2.687),18.341,.306,-1,'西侧蓝瓦楼')
+station('录播教室',(-52.639,64.517,3.066),(-57.452,58.062,3.138),17.513,.196,-1,'西侧蓝瓦楼')
+station('演播厅',(-30.055,64.736,3.138),(-27.444,59.081,2.935),17.933,.587,-1,'西侧蓝瓦楼')
+station('陀螺园',(-22.58,45.154,1.666),(-30.77,33.223,2.787),22.147,.234,1,'校园')
+station('图书馆休息区',(-24.768,155.879,1.944),(-22.583,161.134,1.514),17.328,.146,-1,'南楼')

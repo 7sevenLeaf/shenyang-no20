@@ -14,7 +14,7 @@ for scr in bpy.data.screens:
    v.region_3d.view_location=(0,-77,5);v.region_3d.view_distance=278;v.region_3d.view_rotation=cams[0].rotation_euler.to_quaternion();v.region_3d.view_perspective='CAMERA';v.region_3d.view_camera_zoom=8
 S['校址']='辽宁省沈阳市和平区北五马路41号'
 S['建模说明']='旧址公开照片与文保图复原。建筑标高、房间位置及动线是估测值。'
-print('网格',len(done),'物体',len(S.objects),'面',sum(len(x.polygons) for x in done),'秒',time.time()-time_origin,flush=True)
+print('材质',len(bpy.data.materials),'网格',len(done),'物体',len(S.objects),'面',sum(len(x.polygons) for x in done),'秒',time.time()-time_origin,flush=True)
 nav=dict(ground=ground,obstacles=obstacles,stations=stations,lights=lights)
 (base/'tmp/walk.json').write_text(json.dumps(nav,ensure_ascii=False,separators=(',',':')),encoding='utf8')
 bpy.context.preferences.filepaths.save_version=0

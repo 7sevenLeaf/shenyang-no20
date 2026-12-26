@@ -1,13 +1,13 @@
 group('06  操场 · 跑道、足球场及球场')
 rubber=M('赭红塑胶','B7634E',texture=9);turf=M('绿茵','579049',texture=4);turf2=M('草坪浅带','77A747',texture=6);green=M('场边缓冲区','608F74',texture=8)
 purple=M('球场蓝紫','697FA5',texture=9);peach=M('三秒区','BE7962',texture=7);paint=M('标线','F7F4DF');hoop=M('篮圈','E86530')
-def marking(pts,z=.09,width=.105,m=paint):
+def marking(pts,z=.078,width=.105,m=paint):
  for (x,y),(u,v) in zip(pts,pts[1:]):
   t=math.atan2(v-y,u-x);a=sin(t)*width/2;b=cos(t)*width/2
   geo(m,[(x+a,y-b,z),(u+a,v-b,z),(u-a,v+b,z),(x-a,y+b,z)],[(0,1,2,3)])
-def arc(x,y,r,t=0,f=360,z=.09,w=.102,m=paint):
- n=max(16,int(abs(f-t)*r*.021));marking([(x+r*cos(radians(t+(f-t)*i/n)),y+r*sin(radians(t+(f-t)*i/n))) for i in range(n+1)],z,w,m)
-def outline(x,y,w,d,z=.09,t=.099):
+def arc(x,y,r,t=0,f=360,z=.078,w=.102,m=paint):
+ n=max(48,int(abs(f-t)*r*.055));marking([(x+r*cos(radians(t+(f-t)*i/n)),y+r*sin(radians(t+(f-t)*i/n))) for i in range(n+1)],z,w,m)
+def outline(x,y,w,d,z=.078,t=.099):
  a=w/2;b=d/2;marking([(x-a,y-b),(x+a,y-b),(x+a,y+b),(x-a,y+b),(x-a,y-b)],z,t)
 X=-6.4;Y=102.84;L=23.6
 def oval(r):return [(X+s*(L+r*sin(pi*i/90)),Y-s*r*cos(pi*i/90)) for s in (1,-1) for i in range(91)]
@@ -42,10 +42,10 @@ finish('椭圆跑道与条纹草坪')
 def court(x,y):
  box(purple,x,y,.038,27.9,14.82,.043);outline(x,y,27.46,14.48)
  marking([(x,y-7.2),(x,y+7.2)]);arc(x,y,1.8)
- cyl(peach,x,y,.061,1.78,.01,40)
+ cyl(peach,x,y,.061,1.78,.01,72)
  for s in [-1,1]:
   u=x+s*13.72
-  box(peach,u-s*2.85,y,.072,5.7,4.87,.01);outline(u-s*2.85,y,5.7,4.87)
+  box(peach,u-s*2.85,y,.064,5.7,4.87,.008);outline(u-s*2.85,y,5.7,4.87,.075)
   arc(u-s*5.7,y,1.84);arc(u-s*1.53,y,6.55,90*s,90*s+180)
   box(blue2,u+s*1.16,y,.31,1.52,1.05,.51)
   line(blue2,[(u+s*1.42,y,.32),(u+s*.82,y,3.15),(u-s*1.18,y,3.49)],.132)

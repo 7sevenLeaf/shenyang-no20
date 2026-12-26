@@ -53,9 +53,9 @@ def M(name,h,rough=.62,metal=0,texture=None,tile=2,normal=.47,emit=0,clear=0):
   gl=node('BsdfAnisotropic',-165,665);gl.inputs['Color'].default_value=rgb('eef7ff');gl.inputs['Roughness'].default_value=rough
   mx=node('MixShader',232,610);link(fr.outputs[0],mx.inputs[0]);link(tr.outputs[0],mx.inputs[1]);link(gl.outputs[0],mx.inputs[2]);link(mx.outputs[0],n.get('Material Output').inputs[0])
  return m
-brick=M('老红楼 · 红砖','934c45',.78,0,'brick_wall_11',2.84,.86)
+brick=M('老红楼 · 红砖','925249',.78,0,'brick_wall_11',2.84,.86)
 darkbrick=M('勒脚 · 烧结砖','774037',.75,0,'brick_wall_11',2.84,.82)
-red=M('后建校舍 · 红瓷面砖','994339',.62,0,'brick_wall_09',2.15,.48)
+red=M('后建校舍 · 红瓷面砖','93463d',.62,0,'brick_wall_09',2.15,.48)
 stone=M('石灰石雕花','d8cdbb',.68,0,'white_plaster_02',2.5,.4)
 white=M('象牙白烤漆','ecebe6',.38)
 porc=M('铝塑板','d3d7d7',.4)
@@ -72,6 +72,7 @@ silver=M('拉丝不锈钢','bcc4c5',.26,.74)
 gold=M('校名 · 鎏金','e5b265',.29,.54)
 scar=M('朱红油漆','b02926',.4)
 flag=M('五星红旗','dc1d1f')
+yellowcloth=M('旗帜 · 黄绸','ffde33',.723)
 plinth=M('黑色磨光石','2b292b',.23,.17,5)
 road=M('沥青','606360',.78,0,'asphalt_04',4.7,.64)
 grass=M('庭院草坪','738253',.81,0,'leafy_grass',2.1,.86)
@@ -82,9 +83,9 @@ for m in leaves:
  m['leaf']=True
 # 室内
 lime=M('暖白石灰墙','dfdfdb',.82,0,'white_plaster_02',3.7,.14)
-ivory=M('浅米色护墙板','d8c9ac',.39)
+ivory=M('浅米色护墙板','dad5bb',.39)
 tile=M('教室抛光地砖','dad0bb',.22,0,'floor_tiles_04',3.5,.23)
-terrazzo=M('老楼水磨石','898884',.231,0,'terrazzo_tiles',2.45,.28)
+terrazzo=M('老楼水磨石','7d7e7b',.297,0,'terrazzo_tiles',2.45,.315)
 border=M('黑色踢脚线','2e2d30',.28,0,'grey_plaster_03',1.9,.33)
 oak=M('橡木书架','be9160',.46,0,'oak_veneer_01',1.66,.46)
 maple=M('榉木桌面','b37d44',.29,0,'oak_veneer_01',1.68,.195)

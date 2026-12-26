@@ -4,6 +4,7 @@ import {Campus,Point,WorldData,clamp,heading,look,eye} from './walk'
 import {TourWalk,tours,circuitId} from './tours'
 import {advance,floorPath} from './approach'
 import {worldModel} from './world'
+import {FrameBudget,stillPixels,motionSeconds} from './timing'
 const $=<E extends HTMLElement=HTMLButtonElement>(id:string)=>document.getElementById(id) as E
 const main=$<HTMLElement>('stage'),poster=$<HTMLImageElement>('poster'),bar=$<HTMLElement>('viewTools')
 const statusBar=$('status'),hint=$('hint'),start=$('start'),joystick=$('joystick')
@@ -16,8 +17,9 @@ const aerials:[string,Point,Point,number][]=[
  ['南楼与体育馆',[32,8.7,70],[-16,8.23,154],33],['校园平面',[-5,390,77.01],[-5,0,77],46],['东南鸟瞰',[143,216,303],[-4,3,89],41]]
 const regionGroups:[string,number[]][]=[
  ['北五马路与红楼',[13,14,7,8,9,11,10,12]],
- ['礼堂与操场',[17,18,19,15,16]],
- ['教学楼与场馆',[21,22,20,27,23,24,25,26]]]
+ ['礼堂与操场',[17,18,19,31,15,16]],
+ ['教学楼与场馆',[21,22,20,27,23,32,24,25,26]],
+ ['专业教室 · 位置与陈设为示意',[28,29,30]]]
 const order=regionGroups.flatMap(r=>r[1])
 const names=Array.from({length:7},(_,i)=>aerials[i][0])
 const cam=new T.PerspectiveCamera(60,1,.043,590)
@@ -45,15 +47,15 @@ let approach:Point[]=[]
 let walker:TourWalk|undefined,moving=false
 type SavedView={at:number,feet:Point,yaw:number,pitch:number,alt:number,fov:number,walker?:TourWalk}
 let saved:SavedView|undefined
-let frame=0,previous=0,hintTimer=0,queued=false
-let averageFrame=.021,quietTimer=0,lastDraw=0
+let frame=0,previous=0,hintTimer=0,queued=0,quietTimer=0
+const budget=new FrameBudget()
 function pixelRatio(limit:number){
  const target=Math.min(devicePixelRatio,coarse?1.65:1.5,Math.sqrt(limit/(innerWidth*innerHeight)))
- if(Math.abs(r.getPixelRatio()-target)>.02)r.setPixelRatio(target)
+ if(Math.abs(r.getPixelRatio()-target)>.035)r.setPixelRatio(target)
 }
 const pressed=new Set<string>(),pointers=new Map<number,[number,number]>()
 let joyX=0,joyY=0,joyId=-1
-const source=(i:number)=>i+'.webp?v=5.1'
+const source=(i:number)=>i+'.webp?v=6'
 function message(s=''){statusBar.hidden=!s;statusBar.textContent=s}
 function advise(s:string,ms=5500){
  clearTimeout(hintTimer);hint.textContent=s;hint.classList.remove('hide')
@@ -99,11 +101,11 @@ function stopTour(){
  walker=undefined;moving=false;approach=[];tourButtons();saveLocation()
 }
 function getWorld(){
- if(!loading)loading=worldModel(coarse).then(m=>model=m).catch(e=>{loading=undefined;throw e})
+ if(!loading)loading=worldModel(coarse).then(async m=>{await m.prepare(r,cam);return model=m}).catch(e=>{loading=undefined;throw e})
  return loading
 }
 function home(){
- averageFrame=.021;lastDraw=0
+ budget.reset()
  if(mode==='orbit'){
   const [,p,target,lens]=aerials[aerial]
   cam.position.fromArray(p);c.target.fromArray(target)
@@ -129,14 +131,13 @@ function home(){
 }
 function draw(settled=false){
  if(!ready||failed||mode==='photo')return
- const now=performance.now()
- const gap=(now-lastDraw)/1000
- lastDraw=now
- if(gap<.4&&gap>.002)averageFrame+=.23*(gap-averageFrame)
- const lite=mode!=='pano'&&!settled&&averageFrame>.048
+ const dynamic=mode!=='pano'&&!settled
+ const {lite,pixels}=dynamic?budget.sample(performance.now()):{lite:false,pixels:stillPixels}
  clearTimeout(quietTimer)
- if(lite)quietTimer=window.setTimeout(()=>draw(true),Math.max(245,averageFrame*2400))
- pixelRatio(lite?(averageFrame>.11?470000:835000):3145728)
+ if(dynamic&&(lite||pixels<stillPixels*.85))quietTimer=window.setTimeout(()=>{
+  if(!frame&&!queued){budget.reset();draw(true)}
+ },550)
+ pixelRatio(pixels)
  if(mode==='pano'){
   const u=sphere.uniforms
   u.h.value=yaw-offset;u.v.value=pitch;u.f.value=Math.tan(fov*Math.PI/360);u.aspect.value=cam.aspect
@@ -153,10 +154,14 @@ function draw(settled=false){
  }
 }
 function requestDraw(){
- if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;draw()})}
+ if(!queued&&!frame)queued=requestAnimationFrame(()=>{
+  queued=0
+  if(!frame)draw()
+ })
 }
 function resize(){
  if(!r)return
+ budget.resize(innerWidth*innerHeight*Math.min(devicePixelRatio,coarse?1.65:1.5)**2)
  r.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight
  $('still').hidden=mode==='orbit'&&innerWidth>780
  if(mode==='orbit'&&ready)home()
@@ -166,6 +171,19 @@ function clearMotion(){
  pressed.clear();pointers.clear();joyX=joyY=0;joyId=-1;approach=[]
  joystick.firstElementChild!.removeAttribute('style')
 }
+function firstFrame(){
+ const gl=r.getContext() as WebGL2RenderingContext
+ const finished=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)
+ if(!finished)return
+ gl.flush()
+ return new Promise<void>(resolve=>{
+  function check(){
+   if(gl.clientWaitSync(finished!,0,0)===gl.TIMEOUT_EXPIRED)requestAnimationFrame(check)
+   else{gl.deleteSync(finished);resolve()}
+  }
+  requestAnimationFrame(check)
+ })
+}
 async function enter(next:Mode,idx:number,auto=-1,switchView=false){
  const id=++stamp
  if(switchView&&mode==='walk'&&ready)saved={at:current,feet,yaw,pitch,alt,fov,walker}
@@ -173,6 +191,8 @@ async function enter(next:Mode,idx:number,auto=-1,switchView=false){
  const restore=next==='walk'?saved:undefined
  const instant=!!model&&(next==='orbit'||next==='walk')&&!failed
  clearMotion();ready=false
+ cancelAnimationFrame(frame);cancelAnimationFrame(queued);clearTimeout(quietTimer)
+ frame=queued=0
  walker=auto>=0&&!failed?new TourWalk(campus,tours[auto]):restore?.walker
  moving=auto>=0&&!failed
  mode=failed?'photo':next
@@ -195,7 +215,7 @@ async function enter(next:Mode,idx:number,auto=-1,switchView=false){
  },390)
  try{
   if(mode==='pano'){
-   const tex=await new T.TextureLoader().loadAsync('pano/'+idx+'.webp?v=5.1')
+   const tex=await new T.TextureLoader().loadAsync('pano/'+idx+'.webp?v=6')
    if(stamp!==id){tex.dispose();return}
    tex.wrapS=T.RepeatWrapping;tex.minFilter=T.LinearFilter;tex.generateMipmaps=false
    sphere.uniforms.sky.value?.dispose();sphere.uniforms.sky.value=tex
@@ -204,13 +224,18 @@ async function enter(next:Mode,idx:number,auto=-1,switchView=false){
    if(stamp!==id)return
    sphere.uniforms.sky.value?.dispose();sphere.uniforms.sky.value=null
   }
-  message('')
   if(restore){
    ;({feet,yaw,pitch,alt,fov}=restore)
-   averageFrame=.021;lastDraw=0
+   budget.reset()
   }else home()
   ready=true
-  controls();trackName();draw()
+  controls();trackName();cancelAnimationFrame(queued);queued=0;draw(!moving)
+  if(!instant&&mode!=='pano'){
+   await firstFrame()
+   if(stamp!==id)return
+   budget.reset()
+  }
+  message('')
   r.domElement.hidden=false;poster.hidden=true
   if(walker){
    advise(walker.tour.title+(moving?' · 随时可暂停':' · 点继续接着走'),3800)
@@ -237,7 +262,7 @@ function run(){
 function update(now:number){
  frame=0
  if(!ready||failed||mode==='photo'||mode==='orbit')return
- const dt=clamp((now-previous)/1000,.003,moving?.22:.123);previous=now
+ const dt=motionSeconds((now-previous)/1000);previous=now
  const turns=Number(pressed.has('KeyL'))-Number(pressed.has('KeyJ'))
  const tilt=Number(pressed.has('KeyI'))-Number(pressed.has('KeyK'))
  const x=Number(pressed.has('KeyD')||pressed.has('ArrowRight'))-Number(pressed.has('KeyA')||pressed.has('ArrowLeft'))+joyX
@@ -316,7 +341,7 @@ function menus(){
   for(const id of ids){
    const b=document.createElement('button')
    b.className='tile';b.dataset.place=String(id)
-   b.innerHTML='<img loading="lazy" src="preview/'+id+'.webp?v=5.1" alt=""><span></span>'
+   b.innerHTML='<img loading="lazy" src="preview/'+id+'.webp?v=6" alt=""><span></span>'
    b.lastElementChild!.textContent=names[id]
    b.onclick=()=>{gallery.close();selectPlace(id)}
    grid.append(b)
@@ -326,8 +351,8 @@ function menus(){
  for(const i of new Set([circuitId,...tours.keys()])){
   const tour=tours[i]
   const b=document.createElement('button')
-  b.innerHTML='<img src="preview/'+(i===circuitId?3:tour.to)+'.webp?v=5.1" alt=""><span></span><svg><use href="#play"/></svg>'
-  b.querySelector('span')!.textContent=tour.title+(i===circuitId?' · 约 10 分钟':'')
+  b.innerHTML='<img src="preview/'+(i===circuitId?3:tour.to)+'.webp?v=6" alt=""><span></span><svg><use href="#play"/></svg>'
+  b.querySelector('span')!.textContent=tour.title+(i===circuitId?' · 约 11 分半':'')
   b.onclick=()=>{routes.close();visit(i)}
   $('paths').append(b)
  }
@@ -462,13 +487,13 @@ function address(){
  return enter('pano',13)
 }
 async function initialize(){
- const data=await fetch('walk.json?v=5')
+ const data=await fetch('walk.json?v=6')
  if(!data.ok)throw Error('没有下载到地点数据')
  const nav:WorldData=await data.json()
  campus=new Campus(nav);names.push(...nav.stations.map(s=>s[0]))
  try{
   r=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'high-performance'})
-  pixelRatio(3145728)
+  pixelRatio(stillPixels)
   r.domElement.hidden=true;main.append(r.domElement)
   c=new OrbitControls(cam,r.domElement);c.enabled=false
   c.minDistance=2.4;c.maxDistance=1300;c.maxPolarAngle=Math.PI*.496

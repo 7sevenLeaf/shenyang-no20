@@ -19,7 +19,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffc970;outline-offset:3p
 @media(hover:hover){button:not(:disabled):hover,a:hover{background:#fff;color:var(--red)}}
 svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
 .icon{min-width:44px;min-height:44px;padding:0}
-.frost{border:1px solid #fffd;box-shadow:0 3px 19px #17120824,0 1px 3px #17120812;background:#fcfbf4ee;backdrop-filter:blur(14px);border-radius:30px}
+.frost{border:1px solid #fffd;box-shadow:0 3px 19px #17120824,0 1px 3px #17120812;background:#fcfbf4f6;border-radius:30px}
 header,footer{display:flex;align-items:center;justify-content:space-between;position:fixed;inset:auto var(--edge);z-index:2;pointer-events:none;gap:10px}
 header{top:var(--top)}
 header>*,footer>*{pointer-events:auto}

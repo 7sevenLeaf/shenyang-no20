@@ -7,8 +7,9 @@ def fixture():
   box(white,j*.697,0,-.049,.04,.15,.071)
   rod(lamp,(-.68,j*.04,-.045),(.68,j*.04,-.045),.022,10)
 template('双管日光灯',fixture,.004)
+deskwood=M('教室 · 蜂蜜色木纹板','93572c',.354,0,'oak_veneer_01',1.838,.208)
 def desk():
- rounded(maple,0,0,.744,.674,.456,.038,.044,5)
+ rounded(deskwood,0,0,.744,.674,.456,.038,.044,5)
  for x in [-.289,.289]:
   cyl(black,x,.172,.762,.014,.003,9)
   cyl(silver,x,.172,.765,.006,.001,7)
@@ -23,8 +24,8 @@ def desk():
   for j in [-1,1]:box(black,x,j*.193,.033,.049,.062,.059)
   box(oak,x,0,.61,.025,.386,.228)
   cyl(silver,x,-.18,.762,.009,.002,8)
- box(maple,0,-.185,.534,.564,.021,.388)
- box(maple,0,.008,.497,.546,.399,.033)
+ box(deskwood,0,-.185,.534,.564,.021,.388)
+ box(deskwood,0,.008,.497,.546,.399,.033)
  box(metal,0,0,.275,.518,.039,.036)
 def pupilchair():
  # 深蓝色压模椅面下方是环形钢框，中间仍能看见座板。
@@ -101,24 +102,8 @@ def bookcase(f,k,u,z,w=1,h=1,fill=1):
  for i in range(6):
   if i>0 and R(0,1)>fill:continue
   onwall('书排'+str(pick((0,1,2,3,0,3))),f,k,u,z+h*(.094+i*.323),.033,w*R(.83,1),1,h)
-def poster():
- box(nut,0,0,0,.612,.065,.876)
- box(paper,0,.036,0,.568,.012,.828)
- box(jade,0,.044,.379,.558,.006,.041)
- box(scar,0,.044,.302,.281,.005,.029)
- for j in range(16):
-  for a in [-1,1]:
-   w=R(.14,.22)
-   box(frame,a*.126,.044,.23-j*.036,w,.006,.006)
-template('课堂公约',poster)
-def bulletin():
- box(oak,0,0,0,2.34,.06,.916)
- box(jade,0,.034,0,2.28,.018,.852)
- for u in [-.78,-.39,0,.39,.78]:
-  box(paper,u,.044,0,.32,.01,.468)
-  box(scar,u,.051,.16,.195,.004,.028)
-  for i in range(7):box(frame,u,.052,.092-i*.036,R(.136,.27),.004,.005)
-template('公示栏',bulletin)
+# 保持课桌、树木的摆放不因改版展板而重排。
+for _ in range(32+35):random.random()
 def bottle():
  cyl(porc,0,0,0,.037,.198,12);cyl(silver,0,0,.197,.039,.014,12);cyl(jade,0,0,.21,.037,.033,12)
 template('水杯',bottle)
@@ -147,7 +132,11 @@ def teachingboard():
  box(porc,1.337,.36,2.81,.346,.274,.113);box(black,1.337,.177,2.91,.123,.321,.082)
  rod(black,(1.224,.325,2.81),(1.224,.505,2.81),.046,12)
  box(flag,0,.024,3.08,.6,.019,.4)
- for xx,zz,r in [(-.208,3.183,.063),(-.104,3.243,.021),(-.071,3.206,.021),(-.071,3.148,.021),(-.115,3.108,.021)]:star(gold,xx,.068,zz,r)
+ for u,v,r in [(5,5,3),(10,2,1),(12,4,1),(12,7,1),(10,9,1)]:
+  xx=(u-15)*.02;zz=3.28-.02*v
+  tilt=0 if r==3 else math.atan2(5-u,v-5)
+  vs=[(xx+.02*r*(.382 if j%2 else 1)*sin(tilt+j*pi/5),.0347,zz+.02*r*(.382 if j%2 else 1)*cos(tilt+j*pi/5)) for j in range(10)]
+  geo(yellowcloth,vs+[(xx,.0347,zz)],[(10,k,(k+1)%10) for k in range(10)])
  # 石英钟
  x=-.836
  for m,y,r in [(black,.05,.21),(white,.081,.189)]:rod(m,(x,.008,2.986),(x,y,2.986),r,36)
@@ -212,7 +201,7 @@ def classfit(x,y,z,w,d,h,front='W',variant=0,hero=False):
  sign('开 学 第 一 课',-1.192,board+.092,2.038,1.456,.214,paper,False,'simkai')
  sign('入\n室\n即\n静',2.929,board+.061,1.927,.268,.732,gold)
  instance('后墙蓝色储物柜',0,back-.222,0,pi,sx=min(1,d/7.5));collide(0,back-.222,min(6.04,.818*d),.45,1.47)
- for p in [-2.19,-1.412,1.412,2.19]:instance('课堂公约',p,back-.015,2.015,pi)
+ for index,p in enumerate([2.19,1.412,-1.412,-2.19]):instance('校园小品%02d'%(6+index),p,back-.015,2.015,pi)
  sign('惜时  尚志  质疑  陀螺',0,back-.05,2.893,3.419,.262,scar,True,'STZHONGS')
  n=6 if d<8.64 else 7
  cols=span(-min(3.71,d/2-.93),min(3.71,d/2-.93),n)

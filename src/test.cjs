@@ -3,7 +3,7 @@ const assert=require('node:assert/strict')
 const fs=require('node:fs')
 const {gunzipSync}=require('node:zlib')
 const {buildSync}=require('esbuild')
-const bundle=buildSync({stdin:{contents:"export * from './src/walk';export * from './src/tours';export * from './src/approach';",resolveDir:process.cwd(),loader:'ts'},platform:'node',bundle:true,format:'cjs',write:false})
+const bundle=buildSync({stdin:{contents:"export * from './src/walk';export * from './src/tours';export * from './src/approach';export * from './src/occlusion';export * from './src/timing';",resolveDir:process.cwd(),loader:'ts'},platform:'node',bundle:true,format:'cjs',write:false})
 const lib={exports:{}}
 new Function('module',bundle.outputFiles[0].text)(lib)
 const {Campus,tours,pathFor,TourWalk,circuitId,heading,look,flat,angle}=lib.exports
@@ -84,13 +84,16 @@ test('光照、地面阴影和带透明轮廓的枝叶均可读取',()=>{
  assert.ok(offsets.some(t=>t[3]===4&&t[8]===1/32)&&offsets.some(t=>t[3]===3&&t[8]===1/8))
  for(const [a,b,z,,u,v,w,h,unit] of offsets)assert.ok(w>0&&h>0&&u>=0&&v>=0&&u+w<=size[0]&&v+h<=size[1]&&unit>0)
  assert.ok(dimensions('maps/sky.webp')[0]>=1024)
- assert.equal(model.maps.length,18)
+ assert.equal(model.maps.length,19)
+ assert.equal(model.maps[18],'campus_print')
+ assert.deepEqual(dimensions('maps/18.webp'),[3072,3072])
+ assert.ok(model.materials.some(m=>m[8]===18))
  for(let i=0;i<model.maps.length;i++){
   const name='maps/'+i+'.webp'
   const [w,h]=dimensions(name)
   assert.ok(Math.abs(w-h)<=1&&Math.min(w,h)>=512,name)
   if([0,1,5,7,8,9,10,11,12,14,15].includes(i))assert.equal(dimensions('maps/'+i+'n.webp')[0],512)
-  if(i>=16)assert.ok(read(name)[20]&16,'缺少透明轮廓 '+name)
+  if(i===16||i===17)assert.ok(read(name)[20]&16,'缺少透明轮廓 '+name)
  }
  for(const row of model.materials){
   assert.ok(row.slice(1).every(Number.isFinite))
@@ -99,7 +102,7 @@ test('光照、地面阴影和带透明轮廓的枝叶均可读取',()=>{
 })
 
 test('所有地点均能定位，高清图、缩略图和全景尺寸正确',()=>{
- assert.equal(nav.stations.length,21)
+ assert.equal(nav.stations.length,26)
  for(let i=0;i<7+nav.stations.length;i++){
   assert.deepEqual(dimensions(i+'.webp'),[2400,1600])
   assert.equal(dimensions('preview/'+i+'.webp')[0],428)
@@ -122,7 +125,7 @@ test('从北五马路直达中厅，不能穿过石球、墙壁或楼板',()=>{
 })
 
 test('每条自动参观路线都可以步行到达和原路返回',()=>{
- assert.equal(tours.length,13)
+ assert.equal(tours.length,19)
  for(const t of tours){
   const path=pathFor(campus,t)
   assert.equal(campus.place(path.at(-1).p)[0],t.to,t.title)
@@ -171,7 +174,7 @@ test('全程和分段参观在手机及电脑帧率下可连续走完，进门�
    }
    const places=new Set([t.from])
    let secs=0,step=0
-   while(!w.done&&secs<675){
+   while(!w.done&&secs<785){
     const dt=rates[step++%rates.length]
     const last=feet,dir=yaw
     ;({feet,yaw,pitch}=w.step(feet,yaw,pitch,dt))
@@ -189,7 +192,7 @@ test('全程和分段参观在手机及电脑帧率下可连续走完，进门�
    assert.deepEqual(feet,w.path.at(-1).p)
    if(i===circuitId){
     assert.deepEqual([...places].sort((a,b)=>a-b),nav.stations.map((_,j)=>j+7))
-    assert.ok(secs>550&&secs<625,'请同步修改全程参观时间')
+    assert.ok(secs>665&&secs<728,'请同步修改全程参观时间')
     assert.ok(flat(feet,campus.spawn(t.from))<.01)
    }
   }
@@ -226,4 +229,82 @@ test('点到可见地面会沿过道绕开石球、桌椅和书架，也可以�
  const p=[-19.14,9.91,1.08]
  assert.deepEqual(floorPath(campus,p,p[2],[0,.8,.6]),[])
  assert.ok(aim(p,[-19.14,13.55,1.08]).every(q=>q[1]<11.4),'不能隔墙选择位置')
+})
+
+test('完整挡住才跳过绘制，门洞、墙前和临近墙角的物体应保持可见',()=>{
+ const {Occlusion}=lib.exports
+ const {PerspectiveCamera,Vector3,Box3}=require('three')
+ const cam=new PerspectiveCamera(65,16/9,.043,447)
+ cam.updateMatrixWorld()
+ const v=(x,y,z)=>new Vector3(x,y,z)
+ const wall=new Occlusion([[2,-4,-5,-2,5,2]])
+ wall.prepare(cam)
+ const half=v(.25,.25,.25)
+ assert.ok(wall.object(v(1,0,-10),half))
+ assert.ok(!wall.object(v(1,0,-3),half))
+ assert.ok(!wall.object(v(0,0,-4.15),half))
+ assert.ok(!wall.object(v(0,4.9,-10),half))
+ const door=new Occlusion([[2,-4,-5,-2,-.5,2],[2,-4,.5,-2,5,2]])
+ door.prepare(cam)
+ assert.ok(!door.object(v(0,0,-10),half))
+ assert.ok(door.object(v(2,0,-10),half))
+ assert.ok(!door.box(new Box3(v(-3,-.6,-8),v(3,.6,-7))))
+ wall.prepare(cam,1)
+ assert.ok(!wall.object(v(1,0,-10),half))
+ cam.position.set(0,6,0);cam.lookAt(v(0,0,0));cam.updateMatrixWorld()
+ const slab=new Occlusion([[1,3,-6,-8,6,8]])
+ slab.prepare(cam)
+ assert.ok(slab.object(v(0,0,0),half))
+ assert.ok(!slab.object(v(0,5,0),half))
+ // 实景全校墙面分桶后，近景地点正前方近处的物体不可被误剔除。
+ const campusOcc=new Occlusion(model.walls)
+ for(let i=7;i<7+nav.stations.length;i++){
+  const p=campus.spawn(i),[,loc,to]=nav.stations[i-7]
+  const [yaw,pitch]=look(loc,to)
+  cam.position.set(p[0],p[2]+1.6,p[1]);cam.rotation.set(pitch,Math.PI+yaw,0,'YXZ');cam.updateMatrixWorld()
+  campusOcc.prepare(cam)
+  const ahead=v(p[0]+Math.sin(yaw)*1.1,p[2]+1.6,p[1]+Math.cos(yaw)*1.1)
+  assert.ok(!campusOcc.object(ahead,v(.2,.2,.2)),'近处前方被误剔除 '+i)
+ }
+})
+test('连续漫游遇到慢帧时不反复缩放，停下来休息也不会打乱步速',()=>{
+ const {FrameBudget,motionSeconds,stillPixels}=lib.exports
+ const b=new FrameBudget()
+ b.resize(2560*1440)
+ let t=2,count=0,current=stillPixels,lite=false
+ for(let j=0;j<360;j++){
+  t+=j%2?53:42
+  const sample=b.sample(t)
+  if(sample.pixels!==current){count++;current=sample.pixels}
+  lite=sample.lite
+ }
+ assert.ok(count>0&&count<=7,'请检查慢帧附近的清晰度切换次数 '+count)
+ assert.ok(current>=520000&&current<stillPixels&&lite)
+ const after=b.sample(t+=4000)
+ assert.equal(after.pixels,current)
+ for(let j=0;j<90;j++)assert.equal(b.sample(t+=16.65).pixels>=current,true)
+ for(let j=0;j<850;j++)b.sample(t+=16.65)
+ assert.deepEqual(b.sample(t+=16.65),{pixels:stillPixels,lite:false})
+ b.resize(720*900)
+ const stable=b.sample(t+=16)
+ for(let j=0;j<100;j++)assert.deepEqual(b.sample(t+=16),stable)
+ assert.ok(motionSeconds(.24)<=.085)
+ assert.equal(motionSeconds(1/60),1/60)
+})
+test('遮挡面与原树种对应的多方向树冠资源完整',()=>{
+ assert.ok(model.walls.length>3000)
+ for(const wall of model.walls){
+  const [axis,k,x,y,r,t]=wall
+  assert.ok(wall.length===6&&wall.every(Number.isFinite)&&[0,1,2].includes(axis)&&r>x&&t>y)
+ }
+ assert.deepEqual(dimensions('maps/crowns.webp'),[2048,2560])
+ assert.ok(read('maps/crowns.webp')[20]&16)
+ const plants=new Set()
+ for(const [row,size,mid,region,items] of model.groves){
+  plants.add(row)
+  assert.ok(size>0&&mid>0&&region&&items.length)
+  for(const tr of items)assert.ok(tr.length===12&&tr.every(Number.isFinite))
+ }
+ assert.deepEqual([...plants].sort((a,b)=>a-b),[0,1,2,3,4,5,6,7,8,9])
+ for(const [,,kind,,,,row] of model.draw)assert.ok(row===-1&&kind!=='tree'||plants.has(row))
 })

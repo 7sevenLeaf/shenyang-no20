@@ -1,12 +1,14 @@
 import * as T from 'three'
-import {vertex,fragment} from './shader'
-type Entry=[number,string,string,number,boolean,number[][]]
+import {groves,distant,type Grove} from './groves'
+import {Occlusion} from './occlusion'
+import {vertex,depthVertex,fragment} from './shader'
+type Entry=[number,string,string,number,boolean,number[][],number]
 type Model={
- geometry:number[][], draw:Entry[], sun:number[], volume:number[], maps:string[],
+ geometry:number[][], groves:Grove[], walls:number[][], draw:Entry[], sun:number[], volume:number[], maps:string[],
  materials:[string,...number[]][]
 }
 export async function unzip(name:string){
- const res=await fetch(name+'?v=5')
+ const res=await fetch(name+'?v=6')
  if(!res.ok)throw Error('下载失败 '+res.status+' '+name)
  let buf=await res.arrayBuffer()
  if(new Uint8Array(buf)[0]===31)
@@ -53,7 +55,7 @@ async function surfaceMap(count:number,normal:boolean,side:number){
    const i=first+j
    if(normal&&!useNormals.has(i)){g.fillStyle='#8080ff';g.fillRect(0,0,side,side)}
    else{
-    const img=new Image();img.src='maps/'+i+(normal?'n':'')+'.webp?v=5'
+    const img=new Image();img.src='maps/'+i+(normal?'n':'')+'.webp?v=6'
     await img.decode()
     g.clearRect(0,0,side,side);g.setTransform(1,0,0,-1,0,side);g.drawImage(img,0,0,side,side);g.resetTransform()
    }
@@ -75,7 +77,7 @@ function materialTable(info:Model){
 }
 type FloorImage={size:[number,number],offsets:number[][]}
 async function floors(){
- const [data,tex]=await Promise.all([fetch('maps/floor.json?v=5'),new T.TextureLoader().loadAsync('maps/floor.webp?v=5.1')])
+ const [data,tex]=await Promise.all([fetch('maps/floor.json?v=6'),new T.TextureLoader().loadAsync('maps/floor.webp?v=6')])
  const atlas:FloorImage=await data.json()
  tex.flipY=false
  const ctx=document.createElement('canvas')
@@ -93,26 +95,28 @@ async function floors(){
  return {atlas,map}
 }
 export async function worldModel(small:boolean){
- const [{geos,info},{atlas,map},sky,shadow,volumeData,albedo,normal]=await Promise.all([getScene(),floors(),
-  new T.TextureLoader().loadAsync('maps/sky.webp?v=5'),unzip('sun.bin.gz'),unzip('light.bin.gz'),
-  surfaceMap(18,false,small?384:768),surfaceMap(18,true,small?256:512)])
+ const [{geos,info},{atlas,map},sky,shadow,volumeData,albedo,normal,prints,leaves]=await Promise.all([getScene(),floors(),
+  new T.TextureLoader().loadAsync('maps/sky.webp?v=6'),unzip('sun.bin.gz'),unzip('light.bin.gz'),
+  surfaceMap(18,false,small?384:768),surfaceMap(18,true,small?256:512),
+  new T.TextureLoader().loadAsync('maps/18.webp?v=6'),new T.TextureLoader().loadAsync('maps/crowns.webp?v=6')])
+ prints.anisotropy=8
  const outdoor=atlas.offsets.find(t=>t[3]===3)!,entry=atlas.offsets.find(t=>t[3]===4)!
  const coord=(t:number[])=>new T.Vector4(t[0],t[1],1/t[8],0),rect=(t:number[])=>new T.Vector4(t[4],t[5],t[6],t[7])
  const mirrorX=43.3655
  const uniforms={
-  materials:{value:materialTable(info)},
+  materials:{value:materialTable(info)},prints:{value:prints},
   outsideBase:{value:coord(outdoor)},outsideRect:{value:rect(outdoor)},
   entryBase:{value:coord(entry)},entryRect:{value:rect(entry)},
   wall:{value:null as T.Texture|null},wallX:{value:mirrorX},wallPass:{value:0},
   floorMap:{value:map},floorBase:{value:new T.Vector4()},floorRect:{value:new T.Vector4()},
-  reflected:{value:null as T.Texture|null},viewSize:{value:new T.Vector2()},mirrorPass:{value:0},
+  reflected:{value:null as T.Texture|null},viewSize:{value:new T.Vector2()},mirrorPass:{value:0},reflectFade:{value:1},
   sunBasis:{value:new T.Matrix3().fromArray(info.sun)},
   sunCenter:{value:new T.Vector3().fromArray(info.sun,9)},
   shadowSize:{value:info.sun[12]},extent:{value:info.sun[13]},
   volumeOrigin:{value:new T.Vector3().fromArray(info.volume,3)},
   volumeSpan:{value:new T.Vector3().fromArray(info.volume).multiplyScalar(info.volume[6])},
   shade:{value:null as T.DataTexture|null},volume:{value:null as T.Data3DTexture|null},
-  sky:{value:null as T.Texture|null},mapped:{value:0},baked:{value:0},rangeFog:{value:0},
+  sky:{value:null as T.Texture|null},rangeFog:{value:0},
   albedos:{value:null as T.DataArrayTexture|null},normals:{value:null as T.DataArrayTexture|null},exposure:{value:.69}
  }
 
@@ -126,42 +130,97 @@ export async function worldModel(small:boolean){
   const volume=new T.Data3DTexture(new Uint8Array(b),x,y,z)
   volume.format=T.RGFormat;volume.magFilter=volume.minFilter=T.LinearFilter;volume.needsUpdate=true
   uniforms.volume.value=volume
-  uniforms.baked.value=1
+
  }
  sky.colorSpace=T.SRGBColorSpace;sky.wrapS=T.RepeatWrapping
- sky.mapping=T.EquirectangularReflectionMapping;uniforms.sky.value=sky
+ uniforms.sky.value=sky
  const scene=new T.Scene(),mats:T.RawShaderMaterial[]=[]
- for(let j=0;j<4;j++){
-  const defines:Record<string,number>={}
-  if(j&1)defines.INSTANCED=1
-  if(j&2)defines.GLASS=1
+ const horizon=new T.Mesh(new T.PlaneGeometry(2,2),new T.RawShaderMaterial({
+  uniforms:{sky:uniforms.sky},glslVersion:T.GLSL3,depthWrite:false,depthFunc:T.LessEqualDepth,
+  vertexShader:`precision highp float;
+  uniform mat4 viewMatrix,projectionMatrix;
+  in vec3 position;
+  out vec3 ray;
+  void main(){
+   gl_Position=vec4(position.xy,1.,1.);
+   ray=vec3(position.x/projectionMatrix[0][0],position.y/projectionMatrix[1][1],-1.)*mat3(viewMatrix);
+  }`,
+  fragmentShader:`precision highp float;
+  in vec3 ray;
+  uniform sampler2D sky;
+  out vec4 color;
+  void main(){
+   vec3 v=normalize(ray);
+   vec2 uv=vec2(.5+.159154943*atan(v.z,v.x),.5+.318309886*asin(clamp(v.y,-1.,1.)));
+   vec3 c=texture(sky,uv).rgb;
+   color=vec4(mix(12.92*c,1.055*pow(c,vec3(1./2.4))-.055,step(vec3(.0031308),c)),1.);
+  }`
+ }))
+ horizon.frustumCulled=false;horizon.renderOrder=5;scene.add(horizon)
+ const makeMat=(defines:Record<string,number>,transparent=false)=>{
   const m=new T.RawShaderMaterial({uniforms,glslVersion:T.GLSL3,vertexShader:vertex,fragmentShader:fragment,
-   defines,side:T.DoubleSide,transparent:!!(j&2),depthWrite:!(j&2)})
-  m.forceSinglePass=true;mats.push(m)
+   defines,side:T.DoubleSide,transparent,depthWrite:!transparent})
+  m.forceSinglePass=true;return m
  }
- type Inst={o:T.InstancedMesh,centers:T.Vector3[],xs:T.Matrix4[],radius:number,dist:number,region:string,kind:string}
- const dynamic:Inst[]=[],staticItems:{o:T.Mesh,dist:number,region:string}[]=[]
- for(const [index,region,kind,distance,glass,transforms] of info.draw){
-  const geo=geos[index],inst=kind!=='structure'
-  const m=mats[(glass?2:0)+(inst?1:0)]
-  if(!inst){
-   const o=new T.Mesh(geo,m)
-   scene.add(o);staticItems.push({o,dist:distance,region});continue
+ for(let j=0;j<5;j++){
+  const defines:Record<string,number>={}
+  if((j&1)||j===4)defines.INSTANCED=1
+  if(j===4)defines.FOLIAGE=1
+  if(j&2)defines.GLASS=1
+  mats.push(makeMat(defines,!!(j&2)))
+ }
+ // 只有楼板与镜墙等静态结构会采样反射贴图，家具与灯具始终走精简着色器。
+ const reflectMat=makeMat({REFLECT:1})
+ const mirrorMats=[makeMat({MIRROR:1}),makeMat({INSTANCED:1,MIRROR:1})]
+
+ type Inst={o:T.InstancedMesh,plant:number,centers:T.Vector3[],sizes:T.Vector3[],ids:Int32Array,xs:T.Matrix4[],radius:number,dist:number,region:string,kind:string,fixed:boolean,groupBox:T.Box3,groupCenter:T.Vector3,groupRadius:number}
+ // 楼板、墙体与细部保留各自的可见性，实体和玻璃各合为一次批量绘制。
+ const dynamic:Inst[]=[],staticItems:{batch:T.BatchedMesh,id:number,bound:T.Sphere,box:T.Box3,dist:number,region:string}[]=[]
+ for(const glass of [false,true]){
+  const rows=info.draw.filter(v=>v[2]==='structure'&&v[4]===glass)
+  if(!rows.length)continue
+  const count=(offset:number)=>rows.reduce((n,row)=>n+info.geometry[row[0]][offset],0)
+  const batch=new T.BatchedMesh(rows.length,count(1),count(2),mats[glass?2:0])
+  batch.frustumCulled=batch.perObjectFrustumCulled=false
+  for(const [index,region,,dist] of rows){
+   const geo=geos[index],id=batch.addInstance(batch.addGeometry(geo))
+   staticItems.push({batch,id,bound:geo.boundingSphere!,box:geo.boundingBox!,dist,region})
   }
+  scene.add(batch)
+ }
+ const plants=groves(info.groves,leaves)
+ scene.add(plants.mesh)
+ for(const [index,region,kind,distance,glass,transforms,plant] of info.draw){
+  if(kind==='structure')continue
+  const geo=geos[index],m=mats[glass?3:plant>=0?4:1]
   const o=new T.InstancedMesh(geo,m,transforms.length)
-  o.frustumCulled=false;o.instanceMatrix.setUsage(T.DynamicDrawUsage)
-  const centers:T.Vector3[]=[],xs:T.Matrix4[]=[]
+  if(plant>=0)o.renderOrder=2
+  o.frustumCulled=false
+  const centers:T.Vector3[]=[],sizes:T.Vector3[]=[],xs:T.Matrix4[]=[],ids=new Int32Array(transforms.length).fill(-1)
+  const groupBox=new T.Box3()
   let radius=0
-  for(const tr of transforms){
-   const [x,y,z,a,b,c,d,e,f,g,h,i]=tr
+  for(let j=0;j<transforms.length;j++){
+   const [x,y,z,a,b,c,d,e,f,g,h,i]=transforms[j]
    const matrix=new T.Matrix4().set(a,b,c,x,d,e,f,y,g,h,i,z,0,0,0,1)
-   centers.push(geo.boundingSphere!.center.clone().applyMatrix4(matrix));xs.push(matrix)
+   const bounds=geo.boundingBox!.clone().applyMatrix4(matrix)
+   groupBox.union(bounds)
+   centers.push(bounds.getCenter(new T.Vector3()));sizes.push(bounds.getSize(new T.Vector3()).multiplyScalar(.5));xs.push(matrix)
    radius=Math.max(radius,geo.boundingSphere!.radius*matrix.getMaxScaleOnAxis())
   }
-  scene.add(o);dynamic.push({o,centers,xs,radius,dist:distance,region,kind})
+  const groupCenter=groupBox.getCenter(new T.Vector3())
+  const groupRadius=groupBox.getSize(new T.Vector3()).length()*.5
+  const fixed=plant<0&&(transforms.length===1||(transforms.length<=12&&groupRadius<4.5))
+  o.instanceMatrix.setUsage(fixed?T.StaticDrawUsage:T.DynamicDrawUsage)
+  if(fixed){
+   for(let j=0;j<transforms.length;j++)o.setMatrixAt(j,xs[j])
+   o.count=transforms.length;o.instanceMatrix.needsUpdate=true
+  }
+  scene.add(o);dynamic.push({o,plant,centers,sizes,ids,xs,radius,dist:distance,region,kind,fixed,groupBox,groupCenter,groupRadius})
  }
+ scene.matrixWorldAutoUpdate=false
+ const occlusion=new Occlusion(info.walls)
  const frustum=new T.Frustum(),vp=new T.Matrix4(),sphere=new T.Sphere()
- let floorY=0,indoors=false,fast=false
+ let floorY=0,indoors=false,fast=false,reflectBlend=1
  function update(cam:T.PerspectiveCamera,orbit:boolean,mirror=false){
   const p=cam.position
   const library=p.z>151&&p.x>-37.5&&p.x<12&&floorY<5
@@ -169,47 +228,89 @@ export async function worldModel(small:boolean){
   const hi=library?8.62:tall?12.85:floorY+4.64
   const lo=library?.21:floorY-.31
   cam.updateMatrixWorld();frustum.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
+  const cull=!orbit
+  if(cull)occlusion.prepare(cam,uniforms.mirrorPass.value<0?floorY+.026:-Infinity,uniforms.wallPass.value<0?mirrorX+.008:-Infinity)
   uniforms.rangeFog.value=orbit?0:.84
-  scene.background=orbit?null:sky
+  horizon.visible=!orbit
   uniforms.exposure.value=orbit?.78:.79
-  for(const {o,dist,region} of staticItems){
-   if((orbit||mirror)&&region==='10'){o.visible=false;continue}
-   const bound=o.geometry.boundingSphere!
-   const max=mirror?Math.min(dist,26):dist
-   o.visible=p.distanceToSquared(bound.center)<(max+bound.radius)**2
-   if(o.visible){
-    const box=o.geometry.boundingBox!
-    if(mirror&&((uniforms.wallPass.value===0&&box.max.y<=floorY+.022)||box.min.y>hi+1))o.visible=false
-    else if(!orbit&&(fast||indoors)&&!frustum.intersectsBox(box))o.visible=false
-   }
+  for(const {batch,id,bound,box,dist,region} of staticItems){
+   const max=mirror?Math.min(dist,uniforms.wallPass.value<0?30:22):dist
+   const show=(!(orbit||mirror)||region!=='10')&&
+    p.distanceToSquared(bound.center)<(max+bound.radius)**2&&
+    (!mirror||((uniforms.wallPass.value!==0||box.max.y>floorY+.022)&&box.min.y<=hi+1))&&
+    frustum.intersectsBox(box)&&(!cull||!occlusion.box(box))
+   batch.setVisibleAt(id,show)
   }
-  for(const {o,centers,xs,radius,dist,region,kind} of dynamic){
+  plants.update(p,frustum,occlusion,orbit,mirror)
+  for(const item of dynamic){
+   const {o,plant,centers,sizes,ids,xs,radius,dist,region,kind,fixed,groupBox,groupCenter,groupRadius}=item
    if((orbit||mirror)&&region==='10'){o.visible=false;continue}
    const furniture=kind==='detail'||kind==='ceiling'||kind==='字'&&region!=='04'&&region!=='02'
-   if((mirror&&(kind==='tree'||kind==='字'&&uniforms.wallPass.value===0||dist<=11))||(orbit&&furniture&&p.y>42)){
+   if((mirror&&(kind==='tree'||kind==='字'&&uniforms.wallPass.value===0||dist<=11||(uniforms.mirrorPass.value<0&&kind==='detail'&&dist<20)))||(orbit&&furniture&&p.y>42)){
     o.visible=false;continue
    }
    let range=dist
-   if((fast||small)&&dist<80&&kind!=='字')range*=kind==='tree'?.65:.8
-   if(kind==='tree'&&indoors)range=Math.min(range,fast?35:69)
-   if(mirror)range=Math.min(range,uniforms.wallPass.value<0?34:24)
-   const max=range+radius
-   let count=0
+   if((fast||small)&&dist<80&&kind!=='字'&&plant<0)range*=.87
+   if(plant>=0)range=Math.min(range,26)
+   if(mirror)range=Math.min(range,uniforms.wallPass.value<0?32:20)
+   const gmax=range+groupRadius
+   if(p.distanceToSquared(groupCenter)>gmax*gmax||!frustum.intersectsBox(groupBox)){o.visible=false;continue}
+   if(fixed){
+    if(indoors&&furniture&&(groupBox.max.y<lo-1.2||groupBox.min.y>hi)){o.visible=false;continue}
+    o.visible=!cull||!occlusion.box(groupBox)
+    continue
+   }
+   const max=range+radius,max2=max*max
+   let count=0,first=Infinity,last=-1
    for(let j=0;j<centers.length;j++){
     const center=centers[j]
     if(indoors&&furniture&&(center.y<lo-1.2||center.y>hi))continue
-    if(p.distanceToSquared(center)>max*max)continue
+    if(p.distanceToSquared(center)>max2)continue
+    if(plant>=0&&distant(plant,xs[j].elements[12],xs[j].elements[14],p))continue
     if(!frustum.intersectsSphere(sphere.set(center,radius)))continue
-    o.setMatrixAt(count++,xs[j])
+    if(cull&&occlusion.object(center,sizes[j]))continue
+    if(ids[count]!==j){
+     ids[count]=j;o.setMatrixAt(count,xs[j]);first=Math.min(first,count);last=count
+    }
+    count++
    }
    o.count=count;o.visible=count>0
-   if(count){o.instanceMatrix.clearUpdateRanges();o.instanceMatrix.addUpdateRange(0,count*16);o.instanceMatrix.needsUpdate=true}
+   if(last>=0){o.instanceMatrix.clearUpdateRanges();o.instanceMatrix.addUpdateRange(first*16,(last-first+1)*16);o.instanceMatrix.needsUpdate=true}
   }
  }
- uniforms.albedos.value=albedo;uniforms.normals.value=normal;uniforms.mapped.value=1
+ uniforms.albedos.value=albedo;uniforms.normals.value=normal
+ // 先用极简顶点着色器写深度，减少室内外重叠表面的无效片元计算。
+ const [depth,depthInstanced]=mats.slice(0,2).map(m=>new T.RawShaderMaterial({
+  glslVersion:T.GLSL3,side:T.DoubleSide,colorWrite:false,
+  vertexShader:depthVertex,defines:m.defines,
+  fragmentShader:`precision highp float;out vec4 color;void main(){color=vec4(0.);}`
+ }))
+ const solid=staticItems.find(item=>!(item.batch.material as T.Material).transparent)!.batch
+ const opaque=dynamic.filter(({o})=>o.material===mats[1])
+ solid.layers.enable(1)
+ for(const {o} of opaque)o.layers.enable(1)
+ function setOpaqueMaterial(staticMat:T.Material,instMat:T.Material){
+  solid.material=staticMat
+  for(const {o} of opaque)o.material=instMat
+ }
  const mirrorCamera=new T.PerspectiveCamera()
- const mirrorTarget=new T.WebGLRenderTarget(1,1,{minFilter:T.LinearMipmapLinearFilter,generateMipmaps:true})
- const wallTarget=new T.WebGLRenderTarget(1,1)
+ const planeInView=new T.Plane(),clip=new T.Vector4(),corner=new T.Vector4()
+ // 把反射平面当作虚拟相机的近裁面，避免为地板背后的房间逐像素计算材质。
+ function clipMirror(x:number,y:number,d:number){
+  mirrorCamera.updateMatrixWorld()
+  planeInView.setComponents(x,y,0,-d).applyMatrix4(mirrorCamera.matrixWorldInverse)
+  const n=planeInView.normal,e=mirrorCamera.projectionMatrix.elements
+  clip.set(n.x,n.y,n.z,planeInView.constant)
+  corner.set(Math.sign(n.x)/e[0],Math.sign(n.y)/e[5],-1,(1+e[10])/e[14])
+  const dot=clip.dot(corner)
+  if(dot<=0)return false
+  clip.multiplyScalar(2/dot)
+  e[2]=clip.x;e[6]=clip.y;e[10]=clip.z+1;e[14]=clip.w
+  return true
+ }
+ const mirrorWall=new T.Box3(new T.Vector3(mirrorX-.055,1.19,40.515),new T.Vector3(mirrorX,3.81,68.124))
+ const mirrorTarget=new T.WebGLRenderTarget(256,144,{minFilter:T.LinearMipmapLinearFilter,generateMipmaps:true})
+ const wallTarget=new T.WebGLRenderTarget(512,288)
  function render(r:T.WebGLRenderer,cam:T.PerspectiveCamera,orbit:boolean,height:number,lightweight:boolean){
   const {x,z}=cam.position
   fast=lightweight;floorY=height
@@ -220,41 +321,90 @@ export async function worldModel(small:boolean){
   }
   uniforms.mirrorPass.value=0;uniforms.reflected.value=null
   uniforms.wallPass.value=0;uniforms.wall.value=null
+  const wantFloor=!!plane&&!small&&!fast&&cam.rotation.x<.45&&cam.position.y>plane[2]+.19
+  reflectBlend+=((wantFloor?1:0)-reflectBlend)*(wantFloor?.25:.18)
+  if(reflectBlend<.02)reflectBlend=0
+  else if(reflectBlend>.98)reflectBlend=1
   if(plane){
    const [a,b,h,,u,v,w,d,unit]=plane
    uniforms.floorBase.value.set(a,b,h,1/unit)
    uniforms.floorRect.value.set(u,v,w,d)
-   if(!small&&!fast&&cam.rotation.x<.45&&cam.position.y>h+.19){
+   if(wantFloor||(!small&&reflectBlend>0&&cam.rotation.x<.45&&cam.position.y>h+.19)){
     const size=r.getDrawingBufferSize(uniforms.viewSize.value)
-    const ratio=Math.min(.5,476/Math.max(size.x,size.y))
-    mirrorTarget.setSize(Math.ceil(size.x*ratio),Math.ceil(size.y*ratio))
+    const ratio=Math.min(.36,256/Math.max(size.x,size.y))
+    mirrorTarget.setSize(Math.max(64,Math.ceil(size.x*ratio)),Math.max(64,Math.ceil(size.y*ratio)))
     mirrorCamera.copy(cam)
     mirrorCamera.position.y=2*h-cam.position.y
     mirrorCamera.rotation.x=-cam.rotation.x
-    uniforms.mirrorPass.value=-1
-    update(mirrorCamera,false,true)
-    r.setRenderTarget(mirrorTarget)
-    r.render(scene,mirrorCamera)
-    r.setRenderTarget(null)
-    uniforms.mirrorPass.value=1;uniforms.reflected.value=mirrorTarget.texture
+    if(clipMirror(0,1,h+.026)){
+     uniforms.mirrorPass.value=-1
+     update(mirrorCamera,false,true)
+     setOpaqueMaterial(mirrorMats[0],mirrorMats[1])
+     r.setRenderTarget(mirrorTarget)
+     r.render(scene,mirrorCamera)
+     r.setRenderTarget(null)
+     uniforms.mirrorPass.value=1;uniforms.reflected.value=mirrorTarget.texture;uniforms.reflectFade.value=reflectBlend
+    }
    }
   }else uniforms.floorBase.value.set(0,0,-50,0)
   if(!orbit&&x>mirrorX&&x<55.2&&z>40.39&&z<69.04&&height>.5){
    // 乒乓球馆的镜墙独立于地板，朝镜面翻转位置与偏航角。
-   const size=r.getDrawingBufferSize(uniforms.viewSize.value)
-   const ratio=Math.min(.75,(small||fast?336:820)/Math.max(size.x,size.y))
-   wallTarget.setSize(Math.ceil(size.x*ratio),Math.ceil(size.y*ratio))
-   mirrorCamera.copy(cam)
-   mirrorCamera.position.x=2*mirrorX-x
-   mirrorCamera.rotation.y=-cam.rotation.y
-   uniforms.wallPass.value=-1
-   update(mirrorCamera,false,true)
-   r.setRenderTarget(wallTarget)
-   r.render(scene,mirrorCamera)
-   r.setRenderTarget(null)
-   uniforms.wallPass.value=1;uniforms.wall.value=wallTarget.texture
+   cam.updateMatrixWorld()
+   frustum.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
+   if(frustum.intersectsBox(mirrorWall)){
+    const size=r.getDrawingBufferSize(uniforms.viewSize.value)
+    const ratio=Math.min(.75,(small||fast?512:768)/Math.max(size.x,size.y))
+    wallTarget.setSize(Math.max(64,Math.ceil(size.x*ratio)),Math.max(64,Math.ceil(size.y*ratio)))
+    mirrorCamera.copy(cam)
+    mirrorCamera.position.x=2*mirrorX-x
+    mirrorCamera.rotation.y=-cam.rotation.y
+    if(clipMirror(1,0,mirrorX+.008)){
+     uniforms.wallPass.value=-1
+     update(mirrorCamera,false,true)
+     setOpaqueMaterial(mats[0],mats[1])
+     r.setRenderTarget(wallTarget)
+     r.render(scene,mirrorCamera)
+     r.setRenderTarget(null)
+     uniforms.wallPass.value=1;uniforms.wall.value=wallTarget.texture
+    }
+   }
   }
-  update(cam,orbit);r.render(scene,cam)
+  const hasReflect=uniforms.mirrorPass.value>0||uniforms.wallPass.value>0
+  const mainStatic=hasReflect?reflectMat:mats[0]
+  const mainInst=mats[1]
+  update(cam,orbit)
+  if(!orbit){
+   const mask=cam.layers.mask
+   cam.layers.set(1);setOpaqueMaterial(depth,depthInstanced)
+   r.render(scene,cam)
+   cam.layers.mask=mask;setOpaqueMaterial(mainStatic,mainInst)
+   mainStatic.depthWrite=mainInst.depthWrite=false
+   r.autoClear=false
+   r.render(scene,cam)
+   r.autoClear=true
+   mainStatic.depthWrite=mainInst.depthWrite=true
+  }else{
+   setOpaqueMaterial(mats[0],mats[1])
+   r.render(scene,cam)
+  }
  }
- return {render}
+ async function prepare(r:T.WebGLRenderer,cam:T.PerspectiveCamera){
+  // 首次进入时完成全部着色器变体编译、纹理上传与反射目标预分配，避免走动中途卡顿。
+  for(const tex of [albedo,normal,prints,leaves,map,sky,uniforms.materials.value,uniforms.shade.value!,uniforms.volume.value!])r.initTexture(tex)
+  const p0=r.compileAsync(scene,cam)
+  setOpaqueMaterial(depth,depthInstanced)
+  const p1=r.compileAsync(scene,cam)
+  setOpaqueMaterial(reflectMat,mats[1])
+  const p2=r.compileAsync(scene,cam)
+  setOpaqueMaterial(mirrorMats[0],mirrorMats[1])
+  const p3=r.compileAsync(scene,cam)
+  await Promise.all([p0,p1,p2,p3])
+  setOpaqueMaterial(mats[0],mats[1])
+  // 预分配离屏反射目标，避免首次走进走廊或球馆时触发帧缓冲创建卡顿。
+  const prev=r.getRenderTarget()
+  r.setRenderTarget(mirrorTarget);r.clear()
+  r.setRenderTarget(wallTarget);r.clear()
+  r.setRenderTarget(prev)
+ }
+ return {render,prepare}
 }

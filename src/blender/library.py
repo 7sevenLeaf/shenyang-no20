@@ -1,5 +1,8 @@
 # 图书馆中庭。书墙、挑廊和横匾的位置参照 2019、2021 年的照片。
-ivoryglass=M('图书馆 · 抛光米白砖','c4c9c3',.074,0,'floor_tiles_04',3.82,.034)
+ivoryglass=M('图书馆 · 抛光米白砖','bfc5c1',.069,0,'floor_tiles_04',3.82,.029)
+polish=ivoryglass.node_tree.nodes['Principled BSDF'].inputs
+polish['Coat Weight'].default_value=.462
+polish['Coat Roughness'].default_value=.053
 jasper=M('图书馆 · 绿底匾额','084d38',.171,.24)
 goldprint=M('图书馆 · 金色行书','f1d263',.263,.49)
 bookred=M('图书馆 · 校训红字','990914',.368,.247)
@@ -81,8 +84,9 @@ def plaque(z):
   stop(u,166.124,z,.72,.718,7.794)
   put('花叶万年青',u-.124,165.467,z,.113,1.09,1.18,1.16)
   stop(u-.124,165.467,z,.363,.361,.947)
- box(blue,-3.955,165.772,z+2.427,.689,.055,.217)
- label('润德坊',-3.955,165.734,z+2.435,.43,.129,paper,'N','STZHONGS',.004)
+ box(blue2,-3.955,165.772,z+2.427,.684,.055,.292)
+ box(scar,-3.955,165.734,z+2.583,.688,.023,.038)
+ label('润德坊',-3.955,165.734,z+2.444,.43,.139,paper,'N','STZHONGS',.004)
  for y in [157.017,165.89]:
   for j in range(16):
    u=-15.532+j*.993
@@ -106,3 +110,55 @@ def plaque(z):
  for i in range(22):
   a=i*2.4;r=.055+.013*i
   ball(band,x+r*cos(a),165.471+.056*cos(a),z+4.587+r*.817*sin(a),.117,.146,.098,9,6)
+
+def lounge(y,z):
+ # 横匾后的休息区与检索台。贯通两端的横向过道留在矮柜前。
+ fabric=M('沙发 · 黑色皮革','222224',.415,0,'rough_linen',.72,.26)
+ paisley=M('方枕 · 黑白印花','dbdace',.64,0,'rough_linen',.54,.35)
+ def soft():
+  # 缝边和棉芯的鼓度从外圈向中心逐段变化。
+  def pt(t,a,b):
+   s=sin(a);c=cos(a)
+   x=math.copysign(abs(c)**.37,c);v=math.copysign(abs(s)**.38,s)
+   return (.225*x*t,b*.074*(1-.64*t**3)-.113*v*t,.222*v*t+.222)
+  for b in [-1,1]:
+   V1=[pt(t/6,2*pi*j/24,b) for t in range(1,7) for j in range(24)]+[pt(0,0,b)]
+   fs=[(6*24,j,(j+1)%24) for j in range(24)]
+   for k in range(5):
+    for j in range(24):
+     i=k*24+j;r=k*24+(j+1)%24
+     fs.append((i,i+24,r+24,r))
+   for j,f in enumerate(fs):
+    geo(fabric if (j//24+j%24//3)%2 and j>23 else paisley,[V1[q] for q in f],[tuple(range(len(f))) if b==-1 else tuple(reversed(range(len(f))))])
+  for j in range(24):
+   rod(fabric,pt(1,2*pi*j/24,0),pt(1,2*pi*(j+1)/24,0),.027,7)
+ template('阅读方枕',soft)
+ for k in range(4):
+  x=-12.482+.961*k
+  rounded(fabric,x,y,z+.241,.951,.763,.37,.059,5)
+  rounded(arm,x,y+.216,z+.636,.958,.257,.497,.052,5)
+  for a in (-.4,.4):cyl(frame,x+a,y-.283,z,.036,.068,10)
+  if k>0:put('阅读方枕',x-.092,y-.095,z+.424,pi+.129*(-1)**k)
+ stop(-11.044,y,z,3.922,.787,.911)
+ for x in [-12.882,-9.205]:
+  rounded(arm,x,y,z+.469,.173,.752,.775,.044)
+ # 入口右侧书岛的三层搁架和下垂花叶。
+ for x,y1 in [(-6.25,170.683),(-2.046,170.802)]:
+  for dx in [-.542,.542]:
+   for j in [-1,1]:
+    bookcase('N' if j<0 else 'S',y1+j*.155,x+dx,z,1.115,.627,.716)
+    put('吊盆1',x+dx,y1+j*.141,z+1.295,.775+dx,.73,.697,.441)
+  for dx in [-.821,-.091,.585]:
+   put('花叶万年青',x+dx,y1,z+1.261,dx,.69,.717,.678)
+ for x in [-7.752]:
+  box(white,x,171.97,z+1.704,.463,.489,3.408)
+  box(plinth,x,171.97,z+.068,.523,.542,.137)
+  box(black,x,171.693,z+2.454,1.171,.094,.732)
+  box(glass[2],x,171.636,z+2.454,1.102,.023,.686)
+  put('图书检索台',x,171.287,z,pi)
+  stop(x,171.641,z,.84,1.113,3.409)
+ for x in [-13.973,-10.373,-6.638,-3.127]:
+  box(walnut,x,171.261,z+3.371,.116,9.818,.186)
+ for v in [168.593,172.431,175.329]:box(walnut,-8.086,v,z+3.378,15.561,.148,.171)
+ for x,y1,a in [(2.389,158.519,-2.644),(.94,162.24,4.005)]:
+  put('阅读方枕',x,y1,z+.426,a)

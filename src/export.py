@@ -11,7 +11,7 @@ for c in S.collection.children:
   c.hide_viewport=False
   for o in c.objects:o.hide_viewport=False
 bpy.context.view_layer.update()
-maps=['brick_wall_11','wood_floor_worn','white_plaster_02','natural_walnut_veneer','oak_veneer_01','terrazzo_tiles','floor_tiles_04','brick_wall_09','grey_plaster_03','concrete_pavement','asphalt_04','leafy_grass','old_wooden_floor_01','rough_linen','pine_bark','stone_block_wall','jacaranda_tree','fir_tree_01']
+maps=['brick_wall_11','wood_floor_worn','white_plaster_02','natural_walnut_veneer','oak_veneer_01','terrazzo_tiles','floor_tiles_04','brick_wall_09','grey_plaster_03','concrete_pavement','asphalt_04','leafy_grass','old_wooden_floor_01','rough_linen','pine_bark','stone_block_wall','jacaranda_tree','fir_tree_01','campus_print']
 def record_material(m):
  tex=m.get('albedo')
  return [m.name,*list(m.diffuse_color)[:3],m.roughness,m.metallic,m.get('emit',0.),m.get('clear',0.),maps.index(tex) if tex else -1,float(m.get('normal',0.)),*list(m.get('gain',(1,1,1)))]
