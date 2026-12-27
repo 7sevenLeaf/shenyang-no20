@@ -1,6 +1,7 @@
 node_modules/
 tmp/
 *.png
+!android/res/**/*.png
 *.blend1
 __pycache__/
 docs/campus.glb
