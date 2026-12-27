@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#11191b">
 <title>沈阳市第二十中学 · 北五马路 41 号老校区漫游</title>
-<meta name="description" content="从空中俯瞰沈阳市第二十中学老校区，降落在北五马路校门前。步行探索校园，打开小地图查看位置、设置传送点。部分布局为推定。">
-<link rel="stylesheet" href="style.css?v=7">
+<meta name="description" content="从空中俯瞰沈阳市第二十中学老校区，降落在北五马路校门前。自由步行与跳跃探索校园，打开小地图查看位置、设置传送点。部分布局为推定。">
+<link rel="stylesheet" href="style.css?v=8">
 <link rel="icon" type="image/svg+xml" href="red.svg">
 <link rel="preload" as="fetch" href="walk.json?v=6" crossorigin>
-<script defer src="app.js?v=7"></script>
+<script defer src="app.js?v=8"></script>
 </head>
 <body class="loading">
 <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -18,12 +18,14 @@
  <symbol id="flag" viewBox="0 0 24 24"><path d="M5 22V3m0 1 5-1 4 1 6-1v11l-6 1-4-1-5 1" stroke-width="2"/><path d="m6 5 4-1 4 1 5-1v9l-5 1-4-1-4 1Z" fill="currentColor" stroke="none"/></symbol>
  <symbol id="close" viewBox="0 0 24 24"><path d="M5 5 19 19M19 5 5 19"/></symbol>
  <symbol id="go" viewBox="0 0 24 24"><path d="m8 5 7 7-7 7"/></symbol>
+ <symbol id="up" viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6" stroke-width="2.2"/></symbol>
 </svg>
 <main id="stage" tabindex="-1" aria-label="校园漫游">
  <div id="cover"><img id="poster" alt="" fetchpriority="high"></div>
 </main>
 <div id="status" role="status" hidden></div>
-<div id="joystick" aria-hidden="true" hidden><i></i></div>
+<div id="pad" aria-hidden="true" hidden><i></i></div>
+<button id="jump" aria-label="跳跃" hidden><svg><use href="#up"/></svg></button>
 <button id="minimap" aria-label="打开校园地图" aria-keyshortcuts="M" aria-haspopup="dialog" aria-controls="atlas" hidden>
  <span class="lens" aria-hidden="true">
   <span id="miniTerrain" class="terrain"><img src="maps/plan.webp?v=7" alt="" fetchpriority="low"></span>

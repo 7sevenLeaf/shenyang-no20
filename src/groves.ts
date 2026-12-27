@@ -3,8 +3,8 @@ import type {Occlusion} from './occlusion'
 
 export type Grove=[number,number,number,string,number[][]]
 // 不以镜头朝向切换精度，转头时同一棵树始终用同一组枝叶。
-export function distant(row:number,x:number,z:number,eye:T.Vector3){
- const radius=row===8?7.8:row===9?12:25
+export function distant(row:number,x:number,z:number,eye:T.Vector3,compact=false){
+ const radius=compact?(row===8?5.5:row===9?8.5:16):(row===8?7.8:row===9?12:25)
  return (x-eye.x)**2+(z-eye.z)**2>radius*radius
 }
 
@@ -63,14 +63,14 @@ export function groves(rows:Grove[],texture:T.Texture){
  const mesh=new T.InstancedMesh(new T.PlaneGeometry(1,1),material,data.length)
  mesh.frustumCulled=false;mesh.renderOrder=3;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
  const sphere=new T.Sphere(),ids=new Int32Array(data.length).fill(-1)
- function update(eye:T.Vector3,f:T.Frustum,depth:Occlusion,orbit:boolean,mirror:boolean){
+ function update(eye:T.Vector3,f:T.Frustum,depth:Occlusion,orbit:boolean,mirror:boolean,compact=false){
   mesh.visible=false
   if(mirror||orbit&&eye.y>42)return
   material.uniforms.fog.value=orbit?0:.84
   let n=0,changed=false
   for(let j=0;j<data.length;j++){
    const {row,center,half,matrix,street}=data[j]
-   if(orbit&&street||!distant(row,center.x,center.z,eye))continue
+   if(orbit&&street||!distant(row,center.x,center.z,eye,compact))continue
    if(eye.distanceToSquared(center)>(row===8?47:row===9?117:252)**2)continue
    if(!f.intersectsSphere(sphere.set(center,half.length()))||!orbit&&depth.object(center,half))continue
    if(ids[n]!==j){mesh.setMatrixAt(n,matrix);changed=true;ids[n]=j}

@@ -1,31 +1,29 @@
 # 沈阳市第二十中学 · 北五马路 41 号
 
-[从空中进入校园](https://7sevenleaf.github.io/shenyang-no20/?v=7)　·　[走遍老校区](https://7sevenleaf.github.io/shenyang-no20/?v=7#tour/12)　·　[从校门走进教室](https://7sevenleaf.github.io/shenyang-no20/?v=7#tour/0)　·　[自由漫游](https://7sevenleaf.github.io/shenyang-no20/?v=7#walk/13)　·　[高清全景](https://7sevenleaf.github.io/shenyang-no20/?v=7#pano/13)　·　[鸟瞰校园](https://7sevenleaf.github.io/shenyang-no20/?v=7#orbit/0)　·　[下载 Blender 工程](https://raw.githubusercontent.com/7sevenLeaf/shenyang-no20/main/%E6%B2%88%E9%98%B3%E5%B8%82%E7%AC%AC%E4%BA%8C%E5%8D%81%E4%B8%AD%E5%AD%A6%C2%B7%E5%8C%97%E4%BA%94%E9%A9%AC%E8%B7%AF41%E5%8F%B7.blend)
+[从空中进入校园](https://7sevenleaf.github.io/shenyang-no20/?v=8)　·　[自由漫游](https://7sevenleaf.github.io/shenyang-no20/?v=8#walk/13)　·　[高清全景](https://7sevenleaf.github.io/shenyang-no20/?v=8#pano/13)　·　[鸟瞰校园](https://7sevenleaf.github.io/shenyang-no20/?v=8#orbit/0)　·　[下载安卓横屏版 APK](https://github.com/7sevenLeaf/shenyang-no20/releases/latest/download/shenyang-no20-android-landscape.apk)　·　[下载 Blender 工程](https://raw.githubusercontent.com/7sevenLeaf/shenyang-no20/main/%E6%B2%88%E9%98%B3%E5%B8%82%E7%AC%AC%E4%BA%8C%E5%8D%81%E4%B8%AD%E5%AD%A6%C2%B7%E5%8C%97%E4%BA%94%E9%A9%AC%E8%B7%AF41%E5%8F%B7.blend)
 
-[![北五马路上的红楼正门](docs/13.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=7)
+[![北五马路上的红楼正门](docs/13.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=8)
 
-进入主页后，镜头从校园上空飞到北五马路校门前。轻点画面或按 Esc 可跳过开场。系统打开“减少动态效果”时，或从上面的地点和路线链接进入时，直接到达起点。
+进入主页后，镜头从校园上空飞到北五马路校门前。轻点画面或按 Esc 可跳过开场。系统打开“减少动态效果”时，或从上面的地点链接进入时，直接到达起点。
 
 点左上角的小地图或按 M 展开校园平面图。青色箭头表示你的位置和朝向。点地标或在列表里选一个地点，即可传送到那里。
 
 - 点“固定当前位置”，记下脚下的位置、所在楼层和朝向。也可以在图上点选空地，再点“设为传送点”。
 - 点金色旗帜或“我的传送点”里的地名即可返回。传送点保存在当前浏览器里，刷新后仍能使用。点名称右侧的 × 可移除。
 
-电脑用方向键或 W、A、S、D 行走，拖动转头，按住 Shift 快走。J、L 左右转头，I、K 抬头低头。手机在左侧按住滑动行走，右侧滑动转头。点近处地面可绕开桌椅前进。
+电脑用方向键或 W、A、S、D 行走，空格跳跃，拖动转头，按住 Shift 快走。J、L 左右转头，I、K 抬头低头。手机和平板横屏时用左下角摇杆移动、右下角按钮跳跃，右侧空白处滑动转头。点近处地面可绕开桌椅前进。
 
-按空格开始或暂停从校门到教室的自动参观，全程约 48 秒。[走遍老校区](https://7sevenleaf.github.io/shenyang-no20/?v=7#tour/12) 约用 11 分半，途中经过全部 26 个地点，最后回到北五马路。
-
-| [老楼走廊](https://7sevenleaf.github.io/shenyang-no20/?v=7#pano/8) | [教室](https://7sevenleaf.github.io/shenyang-no20/?v=7#pano/9) | [图书角](https://7sevenleaf.github.io/shenyang-no20/?v=7#pano/10) |
+| [老楼走廊](https://7sevenleaf.github.io/shenyang-no20/?v=8#pano/8) | [教室](https://7sevenleaf.github.io/shenyang-no20/?v=8#pano/9) | [图书角](https://7sevenleaf.github.io/shenyang-no20/?v=8#pano/10) |
 | --- | --- | --- |
-| [![老楼走廊](docs/preview/8.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=7#pano/8) | [![教室](docs/preview/9.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=7#pano/9) | [![图书角](docs/preview/10.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=7#pano/10) |
-| [图书馆](https://7sevenleaf.github.io/shenyang-no20/?v=7#pano/23) | [报告厅](https://7sevenleaf.github.io/shenyang-no20/?v=7#pano/17) | [操场](https://7sevenleaf.github.io/shenyang-no20/?v=7#pano/15) |
-| [![图书馆](docs/preview/23.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=7#pano/23) | [![报告厅](docs/preview/17.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=7#pano/17) | [![操场](docs/preview/15.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=7#pano/15) |
+| [![老楼走廊](docs/preview/8.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=8#pano/8) | [![教室](docs/preview/9.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=8#pano/9) | [![图书角](docs/preview/10.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=8#pano/10) |
+| [图书馆](https://7sevenleaf.github.io/shenyang-no20/?v=8#pano/23) | [报告厅](https://7sevenleaf.github.io/shenyang-no20/?v=8#pano/17) | [操场](https://7sevenleaf.github.io/shenyang-no20/?v=8#pano/15) |
+| [![图书馆](docs/preview/23.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=8#pano/23) | [![报告厅](docs/preview/17.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=8#pano/17) | [![操场](docs/preview/15.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=8#pano/15) |
 
 ## 复原范围
 
-这是北五马路老校区的独立三维复原。主要参考 2020 至 2024 年公开的校园风貌，也用早期影像核对历史建筑细节。网页提供第一人称行走、1 条全程路线和 18 条分段路线、26 个全景地点和 33 张高清渲染图。全景由 Blender Cycles 渲染，实时漫游按观察距离简化细部，光照和反射也有区别。
+这是北五马路老校区的独立三维复原。主要参考 2020 至 2024 年公开的校园风貌，也用早期影像核对历史建筑细节。网页提供第一人称自由漫游、26 个全景地点和 33 张高清渲染图。全景由 Blender Cycles 渲染，实时漫游按观察距离简化细部，光照和反射也有区别。
 
-公开资料中没有完整的实测室内图。层高、房间排列、图书角与楼梯的连接、侧楼内部、部分场馆位置、绿化及周边街景含推估。教室和实验室等空间采用代表性陈设，未覆盖所有用房。[校园介绍](https://finance.sina.cn/2024-05-31/detail-inawzxzq4306447.d.html)提到艺术教室、录播教室和演播厅。模型把这三类空间放在西侧蓝瓦楼，位置、设备和陈设均为示意。陀螺园的雕塑造型和方位也属推估。教室、走廊和门廊展板的版式参考公开照片，画面上的短文和线描为本项目原创，属于示意内容。这里的路线仅适用于模型。
+公开资料中没有完整的实测室内图。层高、房间排列、图书角与楼梯的连接、侧楼内部、部分场馆位置、绿化及周边街景含推估。教室和实验室等空间采用代表性陈设，未覆盖所有用房。[校园介绍](https://finance.sina.cn/2024-05-31/detail-inawzxzq4306447.d.html)提到艺术教室、录播教室和演播厅。模型把这三类空间放在西侧蓝瓦楼，位置、设备和陈设均为示意。陀螺园的雕塑造型和方位也属推估。教室、走廊和门廊展板的版式参考公开照片，画面上的短文和线描为本项目原创，属于示意内容。
 
 ## 参考资料
 

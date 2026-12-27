@@ -3,10 +3,10 @@ const assert=require('node:assert/strict')
 const fs=require('node:fs')
 const {gunzipSync}=require('node:zlib')
 const {buildSync}=require('esbuild')
-const bundle=buildSync({stdin:{contents:"export * from './src/walk';export * from './src/tours';export * from './src/approach';export * from './src/occlusion';export * from './src/timing';export * from './src/arrival';export * from './src/waypoints';",resolveDir:process.cwd(),loader:'ts'},platform:'node',bundle:true,format:'cjs',write:false})
+const bundle=buildSync({stdin:{contents:"export * from './src/walk';export * from './src/approach';export * from './src/occlusion';export * from './src/timing';export * from './src/arrival';export * from './src/waypoints';",resolveDir:process.cwd(),loader:'ts'},platform:'node',bundle:true,format:'cjs',write:false})
 const lib={exports:{}}
 new Function('module',bundle.outputFiles[0].text)(lib)
-const {Campus,tours,pathFor,TourWalk,circuitId,heading,look,flat,angle}=lib.exports
+const {Campus,Jump,heading,look,flat,angle}=lib.exports
 const nav=require('../docs/walk.json'),campus=new Campus(nav)
 const read=name=>fs.readFileSync('docs/'+name)
 const unzip=name=>gunzipSync(read(name))
@@ -124,18 +124,31 @@ test('从北五马路直达中厅，不能穿过石球、墙壁或楼板',()=>{
  assert.ok(!campus.step(b,0,200))
 })
 
-test('每条自动参观路线都可以步行到达和原路返回',()=>{
- assert.equal(tours.length,19)
- for(const t of tours){
-  const path=pathFor(campus,t)
-  assert.equal(campus.place(path.at(-1).p)[0],t.to,t.title)
-  for(let j=1;j<path.length;j++){
-   const a=path[j-1].p,b=path[j].p
-   assert.ok(campus.straight(a,b)&&campus.straight(b,a),t.title+' 第 '+j+' 段受阻')
-   const actual=campus.move(a,b[0]-a[0],b[1]-a[1])
-   assert.ok(Math.hypot(...b.map((v,k)=>v-actual[k]))<.056,t.title+' 脚下高度异常')
+test('空格跳跃平稳起落，不会撞穿门楣或二楼楼板，落地后恢复原高度',()=>{
+ for(const id of [13,15,8,9,12]){
+  const feet=campus.spawn(id)
+  const ceil=campus.headroom(feet[0],feet[1],feet[2])
+  for(const dt of [1/60,1/30,1/120]){
+   const j=new Jump()
+   j.reset(feet[2])
+   assert.equal(j.start(feet[2]),true)
+   assert.equal(j.start(feet[2]),false,'空中不可重复起跳')
+   let peak=feet[2],secs=0
+   while(j.air&&secs<2){
+    const z=j.step(campus,feet,dt)
+    peak=Math.max(peak,z)
+    assert.ok(z>=feet[2]-1e-6&&z+1.72<=ceil+1e-4,'跳跃撞穿头顶结构 '+id+' '+z+' '+ceil)
+    secs+=dt
+   }
+   assert.equal(j.air,false,'未正常落地 '+id)
+   assert.equal(j.z,feet[2],'落地高度不一致 '+id)
+   assert.ok(peak-feet[2]>.55&&peak-feet[2]<.85,'室外/室内跳跃高度异常 '+id+' '+(peak-feet[2]))
+   assert.ok(secs>.5&&secs<.8,'滞空时间异常 '+id+' '+secs)
   }
  }
+ // 一楼老楼走廊上方有二楼楼板，跳跃净空受二楼底面约束。
+ const hall=campus.spawn(8)
+ assert.ok(campus.headroom(hall[0],hall[1],hall[2])<6)
 })
 
 test('红楼双楼梯、西侧蓝瓦楼、高二楼、南楼可逐层上下',()=>{
@@ -157,38 +170,6 @@ test('红楼双楼梯、西侧蓝瓦楼、高二楼、南楼可逐层上下',()=
     assert.ok(Math.hypot(...q.map((v,l)=>v-actual[l]))<.07,'楼梯标高变化异常 '+actual)
    }
    path.reverse()
-  }
- }
-})
-
-test('全程和分段参观在手机及电脑帧率下可连续走完，进门前已朝向门内',()=>{
- for(const rates of [[1/60],[.22,.061,.11,.19,.042,.178]]){
-  for(const [i,t] of tours.entries()){
-   const w=new TourWalk(campus,t)
-   let {feet,yaw,pitch}=lib.exports.stationView(campus,t.from)
-   const places=new Set([t.from])
-   let secs=0,step=0
-   while(!w.done&&secs<785){
-    const dt=rates[step++%rates.length]
-    const last=feet,dir=yaw
-    ;({feet,yaw,pitch}=w.step(feet,yaw,pitch,dt))
-    secs+=dt
-    assert.ok(flat(feet,last)<dt*2.65+.002,t.title+' 位置跳变')
-    assert.ok(Math.abs(angle(yaw-dir))<1.42*dt+.0001,t.title+' 视角跳变')
-    assert.ok(!campus.solid(...feet),t.title+' 进入了障碍物')
-    places.add(campus.place(feet)[0])
-    if(i===0&&feet[1]>10.65&&feet[1]<11.55&&feet[0]<-19){
-     const x=feet[0]+(11.59-feet[1])*Math.tan(yaw)
-     assert.ok(x>-21.75&&x<-20.85&&Math.cos(yaw)>0,'进教室时朝向了门框 '+x)
-    }
-   }
-   assert.ok(w.done,t.title+' 参观未完成')
-   assert.deepEqual(feet,w.path.at(-1).p)
-   if(i===circuitId){
-    assert.deepEqual([...places].sort((a,b)=>a-b),nav.stations.map((_,j)=>j+7))
-    assert.ok(secs>665&&secs<728,'请同步修改全程参观时间')
-    assert.ok(flat(feet,campus.spawn(t.from))<.01)
-   }
   }
  }
 })
@@ -261,27 +242,30 @@ test('完整挡住才跳过绘制，门洞、墙前和临近墙角的物体应�
   assert.ok(!campusOcc.object(ahead,v(.2,.2,.2)),'近处前方被误剔除 '+i)
  }
 })
-test('连续漫游遇到慢帧时不反复缩放，停下来休息也不会打乱步速',()=>{
+test('连续漫游遇到慢帧时快速降档保流畅，停下来休息也不会打乱步速',()=>{
  const {FrameBudget,motionSeconds,stillPixels}=lib.exports
  const b=new FrameBudget()
  b.resize(2560*1440)
  let t=2,count=0,current=stillPixels,lite=false
- for(let j=0;j<360;j++){
-  t+=j%2?53:42
+ for(let j=0;j<180;j++){
+  t+=j%2?36:31
   const sample=b.sample(t)
   if(sample.pixels!==current){count++;current=sample.pixels}
   lite=sample.lite
  }
  assert.ok(count>0&&count<=7,'请检查慢帧附近的清晰度切换次数 '+count)
- assert.ok(current>=520000&&current<stillPixels&&lite)
+ assert.ok(current>=460800&&current<stillPixels&&lite)
  const after=b.sample(t+=4000)
  assert.equal(after.pixels,current)
- for(let j=0;j<90;j++)assert.equal(b.sample(t+=16.65).pixels>=current,true)
- for(let j=0;j<850;j++)b.sample(t+=16.65)
- assert.deepEqual(b.sample(t+=16.65),{pixels:stillPixels,lite:false})
- b.resize(720*900)
- const stable=b.sample(t+=16)
- for(let j=0;j<100;j++)assert.deepEqual(b.sample(t+=16),stable)
+ for(let j=0;j<40;j++)assert.equal(b.sample(t+=11).pixels>=current,true)
+ for(let j=0;j<1200;j++)b.sample(t+=11)
+ assert.deepEqual(b.sample(t+=11),{pixels:stillPixels,lite:false})
+ const mob=new FrameBudget()
+ mob.configure(true,true);mob.resize(2400*1080)
+ assert.ok(mob.pixels<=691200&&mob.lite)
+ const igpu=new FrameBudget()
+ igpu.configure(true,false);igpu.resize(1920*1080)
+ assert.ok(igpu.pixels<=829440&&igpu.lite)
  assert.ok(motionSeconds(.24)<=.085)
  assert.equal(motionSeconds(1/60),1/60)
 })
@@ -303,10 +287,11 @@ test('遮挡面与原树种对应的多方向树冠资源完整',()=>{
  for(const [,,kind,,,,row] of model.draw)assert.ok(row===-1&&kind!=='tree'||plants.has(row))
 })
 
-test('漫游界面只保留小地图，传送操作全部收在全图里',()=>{
+test('漫游界面保留小地图与触控摇杆/跳跃键，已移除自动参观路线',()=>{
  const html=read('index.html').toString()
  const [before,after]=html.split('<dialog ')
- assert.deepEqual([...before.matchAll(/<button id="(\w+)"/g)].map(m=>m[1]),['minimap'])
+ assert.deepEqual([...before.matchAll(/<button id="(\w+)"/g)].map(m=>m[1]),['jump','minimap'])
+ assert.ok(before.includes('id="pad"')&&before.includes('id="jump" aria-label="跳跃" hidden'))
  assert.ok(!/<(?:header|nav|h[1-6])\b/.test(before))
  assert.ok(after.includes('id="atlas"')&&after.includes('id="saveHere"')&&after.includes('id="savePick"'))
  assert.ok(!after.split('</dialog>')[1].includes('<button'))
@@ -317,9 +302,12 @@ test('漫游界面只保留小地图，传送操作全部收在全图里',()=>{
   return Number(m[1])
  }
  assert.ok(zOf('#minimap')>zOf('#cover'),'小地图层级须高于封面底图')
+ assert.ok(zOf('#pad')>zOf('#cover')&&zOf('#jump')>zOf('#cover'),'触控摇杆与跳跃键层级须高于封面底图')
  assert.ok(zOf('#status,#feedback')>zOf('#minimap'),'状态提示层级须高于小地图')
  const viewer=fs.readFileSync('src/viewer.ts','utf8')
  assert.ok(/main\.addEventListener\('touchmove',[^)]*preventDefault\(\)/.test(viewer),'须阻止触控滑动触发惯性滚动')
+ assert.ok(!fs.existsSync('src/tours.ts'),'自动参观路线模块须已删除')
+ assert.ok(!viewer.includes('TourWalk')&&!viewer.includes('#tour/'),'查看器中不可残留自动参观逻辑')
  const mapSrc=fs.readFileSync('src/map.ts','utf8')
  const order=(mapSrc.match(/const order=\[([^\]]+)\]/)?.[1]||'').split(',').map(Number)
  assert.deepEqual([...order].sort((a,b)=>a-b),nav.stations.map((_,j)=>j+7),'全图地点列表须完整覆盖所有地点')

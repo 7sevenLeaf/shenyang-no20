@@ -46,6 +46,20 @@ export class Campus {
   }
   return best
  }
+ headroom(x:number,y:number,z:number,r=.18){
+  let ceil=Infinity
+  for(const [a,b,c,d,s0,s1,axis] of this.floors.at(x,y)){
+   if(x<a-r||y<b-r||x>c+r||y>d+r)continue
+   const level=s0===s1?s0:s0+(s1-s0)*clamp(axis?(y-b)/(d-b):(x-a)/(c-a),0,1)
+   if(level>z+1.55&&level<ceil)ceil=level
+  }
+  for(const b of this.walls.at(x,y)){
+   if(b[4]<=z+1.2||b[4]>=ceil)continue
+   const dx=x-clamp(x,b[0],b[2]),dy=y-clamp(y,b[1],b[3])
+   if(dx*dx+dy*dy<r*r)ceil=b[4]
+  }
+  return ceil
+ }
  solid(x:number,y:number,z:number,r=.18){
   for(const b of this.walls.at(x,y)){
    if(z+.132>=b[5]||z+1.716<=b[4])continue
@@ -140,4 +154,33 @@ export class Campus {
   return here(15)
  }
 
+}
+
+export const jumpSpeed=4.65
+export const gravity=14.2
+export const bodyHeight=1.72
+export class Jump {
+ z=0
+ vz=0
+ air=false
+ reset(floor:number){this.z=floor;this.vz=0;this.air=false}
+ start(floor:number){
+  if(this.air)return false
+  this.z=floor;this.vz=jumpSpeed;this.air=true
+  return true
+ }
+ step(campus:Campus,feet:Point,dt:number){
+  if(!this.air){this.z=feet[2];return this.z}
+  const ceil=campus.headroom(feet[0],feet[1],this.z)-bodyHeight
+  this.z+=this.vz*dt-.5*gravity*dt*dt
+  this.vz-=gravity*dt
+  if(this.z>ceil){
+   this.z=Math.max(feet[2],ceil)
+   if(this.vz>0)this.vz=0
+  }
+  if(this.z<=feet[2]){
+   this.z=feet[2];this.vz=0;this.air=false
+  }
+  return this.z
+ }
 }

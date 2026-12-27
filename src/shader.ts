@@ -247,16 +247,16 @@ void main(){
  }else if(props.w>=0.){
   vec3 st=vec3(tex,props.w);
   diffuse=toLin(texture(albedos,st).rgb)*tint.rgb;
-  if(distanceToEye<52.&&tint.a>0.)n=detail(n,texture(normals,st).rgb*2.-1.,tint.a,wPos,tex);
+  if(distanceToEye<24.&&tint.a>0.)n=detail(n,texture(normals,st).rgb*2.-1.,tint.a,wPos,tex);
  }
  float rough=base.a,metal=props.x,lum=props.y,glass=props.z;
  float f=1.-clamp(dot(n,V),.001,1.);f*=f;f*=f;
  vec3 reflection=reflect(-V,n);
  float alpha=1.;
  float sun=max(0.,dot(n,L))*direct;
- vec3 skyColor=skies(reflection);
  vec3 outcolor;
  #ifdef GLASS
+  vec3 skyColor=skies(reflection);
   alpha=min(.76,.12+glass*.29+f*.36);
   outcolor=mix(diffuse,skyColor,.47+.37*f)*(.676+.34*fill);
  #else
@@ -268,7 +268,8 @@ void main(){
   vec3 H=normalize(L+V);
   float spec=pow(clamp(dot(n,H),0.,1.),mix(162.,7.,rough*rough))*direct;
   vec3 F0=mix(vec3(.042),diffuse,metal);
-  vec3 environmentLight=mix(env*fill,skyColor,day)*(F0+f*(1.-F0))*(1.-rough);
+  vec3 envRef=day>.01&&rough<.92?mix(env*fill,skies(reflection),day):env*fill;
+  vec3 environmentLight=envRef*(F0+f*(1.-F0))*(1.-rough);
   outcolor=lit*(1.-metal*.433)+(environmentLight*.53+spec*F0*(1.82-rough))*occlusion*contact+diffuse*lum;
  #endif
  vec3 result=curve(outcolor*exposure);

@@ -45,8 +45,20 @@ export async function getScene(){
  }
  return {info,geos:info.geometry.map(read)}
 }
+export function detectLowPower(coarse:boolean){
+ if(coarse||/Android|Mobile|wv\b/i.test(navigator.userAgent))return true
+ try{
+  const c=document.createElement('canvas')
+  const gl=c.getContext('webgl2',{powerPreference:'high-performance'})
+  if(!gl)return false
+  const dbg=gl.getExtension('WEBGL_debug_renderer_info')
+  const name=dbg?String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)):''
+  gl.getExtension('WEBGL_lose_context')?.loseContext()
+  return /610M|Radeon\(TM\) Graphics|Intel\(R\) (?:UHD|HD|Iris)|Mali|Adreno|PowerVR|SwiftShader|llvmpipe|Microsoft Basic/i.test(name)
+ }catch{return false}
+}
 const useNormals=new Set([0,1,5,7,8,9,10,11,12,14,15])
-async function surfaceMap(count:number,normal:boolean,side:number){
+async function surfaceMap(count:number,normal:boolean,side:number,aniso:number){
  const pixels=new Uint8Array(side*side*4*count)
  const c=document.createElement('canvas');c.width=c.height=side
  const g=c.getContext('2d',{willReadFrequently:true})!
@@ -64,7 +76,7 @@ async function surfaceMap(count:number,normal:boolean,side:number){
  }
  const tex=new T.DataArrayTexture(pixels,side,side,count)
  tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.generateMipmaps=true
- tex.minFilter=T.LinearMipmapLinearFilter;tex.magFilter=T.LinearFilter;tex.anisotropy=4;tex.needsUpdate=true
+ tex.minFilter=T.LinearMipmapLinearFilter;tex.magFilter=T.LinearFilter;tex.anisotropy=aniso;tex.needsUpdate=true
  return tex
 }
 function materialTable(info:Model){
@@ -97,9 +109,9 @@ async function floors(){
 export async function worldModel(small:boolean){
  const [{geos,info},{atlas,map},sky,shadow,volumeData,albedo,normal,prints,leaves]=await Promise.all([getScene(),floors(),
   new T.TextureLoader().loadAsync('maps/sky.webp?v=6'),unzip('sun.bin.gz'),unzip('light.bin.gz'),
-  surfaceMap(18,false,small?384:768),surfaceMap(18,true,small?256:512),
+  surfaceMap(18,false,small?384:768,small?2:4),surfaceMap(18,true,small?256:512,1),
   new T.TextureLoader().loadAsync('maps/18.webp?v=6'),new T.TextureLoader().loadAsync('maps/crowns.webp?v=6')])
- prints.anisotropy=8
+ prints.anisotropy=small?4:8
  const outdoor=atlas.offsets.find(t=>t[3]===3)!,entry=atlas.offsets.find(t=>t[3]===4)!
  const coord=(t:number[])=>new T.Vector4(t[0],t[1],1/t[8],0),rect=(t:number[])=>new T.Vector4(t[4],t[5],t[6],t[7])
  const mirrorX=43.3655
@@ -135,21 +147,31 @@ export async function worldModel(small:boolean){
  sky.colorSpace=T.SRGBColorSpace;sky.wrapS=T.RepeatWrapping
  uniforms.sky.value=sky
  const scene=new T.Scene(),mats:T.RawShaderMaterial[]=[]
+ const orbitBg={value:0}
  const horizon=new T.Mesh(new T.PlaneGeometry(2,2),new T.RawShaderMaterial({
-  uniforms:{sky:uniforms.sky},glslVersion:T.GLSL3,depthWrite:false,depthFunc:T.LessEqualDepth,
+  uniforms:{sky:uniforms.sky,orbitBg},glslVersion:T.GLSL3,depthWrite:false,depthFunc:T.LessEqualDepth,
   vertexShader:`precision highp float;
   uniform mat4 viewMatrix,projectionMatrix;
   in vec3 position;
   out vec3 ray;
+  out vec2 screen;
   void main(){
    gl_Position=vec4(position.xy,1.,1.);
+   screen=position.xy;
    ray=vec3(position.x/projectionMatrix[0][0],position.y/projectionMatrix[1][1],-1.)*mat3(viewMatrix);
   }`,
   fragmentShader:`precision highp float;
   in vec3 ray;
+  in vec2 screen;
   uniform sampler2D sky;
+  uniform float orbitBg;
   out vec4 color;
   void main(){
+   if(orbitBg>.5){
+    float d=clamp(length((screen-vec2(0.,.2))*vec2(.85,1.1)),0.,1.);
+    color=vec4(mix(vec3(1.,1.,.984),vec3(.875,.906,.886),d),1.);
+    return;
+   }
    vec3 v=normalize(ray);
    vec2 uv=vec2(.5+.159154943*atan(v.z,v.x),.5+.318309886*asin(clamp(v.y,-1.,1.)));
    vec3 c=texture(sky,uv).rgb;
@@ -231,8 +253,10 @@ export async function worldModel(small:boolean){
   const cull=!orbit
   if(cull)occlusion.prepare(cam,uniforms.mirrorPass.value<0?floorY+.026:-Infinity,uniforms.wallPass.value<0?mirrorX+.008:-Infinity)
   uniforms.rangeFog.value=orbit?0:.84
-  horizon.visible=!orbit
+  orbitBg.value=orbit?1:0
+  horizon.visible=true
   uniforms.exposure.value=orbit?.78:.79
+  const compact=small||fast
   for(const {batch,id,bound,box,dist,region} of staticItems){
    const max=mirror?Math.min(dist,uniforms.wallPass.value<0?30:22):dist
    const show=(!(orbit||mirror)||region!=='10')&&
@@ -241,7 +265,7 @@ export async function worldModel(small:boolean){
     frustum.intersectsBox(box)&&(!cull||!occlusion.box(box))
    batch.setVisibleAt(id,show)
   }
-  plants.update(p,frustum,occlusion,orbit,mirror)
+  plants.update(p,frustum,occlusion,orbit,mirror,compact)
   for(const item of dynamic){
    const {o,plant,centers,sizes,ids,xs,radius,dist,region,kind,fixed,groupBox,groupCenter,groupRadius}=item
    if((orbit||mirror)&&region==='10'){o.visible=false;continue}
@@ -250,8 +274,12 @@ export async function worldModel(small:boolean){
     o.visible=false;continue
    }
    let range=dist
-   if((fast||small)&&dist<80&&kind!=='字'&&plant<0)range*=.87
-   if(plant>=0)range=Math.min(range,26)
+   if(compact&&plant<0){
+    if(kind==='detail'&&dist<80)range*=.68
+    else if(dist<80&&kind!=='字')range*=.82
+    else if(kind==='字'&&dist<40)range*=.75
+   }
+   if(plant>=0)range=Math.min(range,compact?18:26)
    if(mirror)range=Math.min(range,uniforms.wallPass.value<0?32:20)
    const gmax=range+groupRadius
    if(p.distanceToSquared(groupCenter)>gmax*gmax||!frustum.intersectsBox(groupBox)){o.visible=false;continue}
@@ -266,7 +294,7 @@ export async function worldModel(small:boolean){
     const center=centers[j]
     if(indoors&&furniture&&(center.y<lo-1.2||center.y>hi))continue
     if(p.distanceToSquared(center)>max2)continue
-    if(plant>=0&&distant(plant,xs[j].elements[12],xs[j].elements[14],p))continue
+    if(plant>=0&&distant(plant,xs[j].elements[12],xs[j].elements[14],p,compact))continue
     if(!frustum.intersectsSphere(sphere.set(center,radius)))continue
     if(cull&&occlusion.object(center,sizes[j]))continue
     if(ids[count]!==j){
@@ -279,7 +307,7 @@ export async function worldModel(small:boolean){
   }
  }
  uniforms.albedos.value=albedo;uniforms.normals.value=normal
- // 先用极简顶点着色器写深度，减少室内外重叠表面的无效片元计算。
+ // 先用极简顶点着色器写深度，减少室内外桌椅与墙体叠加时的无效片元计算。
  const [depth,depthInstanced]=mats.slice(0,2).map(m=>new T.RawShaderMaterial({
   glslVersion:T.GLSL3,side:T.DoubleSide,colorWrite:false,
   vertexShader:depthVertex,defines:m.defines,
@@ -391,18 +419,20 @@ export async function worldModel(small:boolean){
  async function prepare(r:T.WebGLRenderer,cam:T.PerspectiveCamera){
   // 首次进入时完成全部着色器变体编译、纹理上传与反射目标预分配，避免走动中途卡顿。
   for(const tex of [albedo,normal,prints,leaves,map,sky,uniforms.materials.value,uniforms.shade.value!,uniforms.volume.value!])r.initTexture(tex)
-  const p0=r.compileAsync(scene,cam)
+  const jobs:Promise<unknown>[]=[r.compileAsync(scene,cam)]
   setOpaqueMaterial(depth,depthInstanced)
-  const p1=r.compileAsync(scene,cam)
-  setOpaqueMaterial(reflectMat,mats[1])
-  const p2=r.compileAsync(scene,cam)
-  setOpaqueMaterial(mirrorMats[0],mirrorMats[1])
-  const p3=r.compileAsync(scene,cam)
-  await Promise.all([p0,p1,p2,p3])
+  jobs.push(r.compileAsync(scene,cam))
+  if(!small){
+   setOpaqueMaterial(reflectMat,mats[1])
+   jobs.push(r.compileAsync(scene,cam))
+   setOpaqueMaterial(mirrorMats[0],mirrorMats[1])
+   jobs.push(r.compileAsync(scene,cam))
+  }
+  await Promise.all(jobs)
   setOpaqueMaterial(mats[0],mats[1])
   // 预分配离屏反射目标，避免首次走进走廊或球馆时触发帧缓冲创建卡顿。
   const prev=r.getRenderTarget()
-  r.setRenderTarget(mirrorTarget);r.clear()
+  if(!small){r.setRenderTarget(mirrorTarget);r.clear()}
   r.setRenderTarget(wallTarget);r.clear()
   r.setRenderTarget(prev)
  }

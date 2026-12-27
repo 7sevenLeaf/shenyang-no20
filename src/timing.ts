@@ -1,52 +1,61 @@
-// 只根据连续画面的耗时调整漫游清晰度，忽略读图、切换地点与停留的时间。
-// 在保持画面清晰的前提下平稳换挡，避免慢帧时反复重建帧缓冲。
-const budgets=[3145728,2211840,1658880,1296000,1048576,921600,768000]
+// 按设备图形能力设定初始分辨率上限，并在连续帧耗时超过 60 帧预算时平稳降档。
+// 避免在静止与移动之间反复重建帧缓冲。
+const budgets=[2073600,1440000,1080000,829440,691200,552960,460800]
 export const stillPixels=budgets[0]
 export class FrameBudget{
  private index=0
+ private floorIndex=0
  private last=0
  private count=0
  private elapsed=0
  private stable=0
  private lighter=false
  private limit=stillPixels
+ private lowPower=false
+ configure(lowPower:boolean,mobile:boolean){
+  this.lowPower=lowPower
+  this.floorIndex=mobile?4:lowPower?3:0
+  this.index=Math.max(this.index,this.floorIndex)
+  this.lighter=lowPower||mobile
+ }
  reset(){
   this.last=this.count=this.elapsed=this.stable=0
  }
  resize(pixels:number){
   this.limit=Math.min(stillPixels,pixels)
-  this.index=0
-  this.lighter=false
+  this.index=this.floorIndex
+  this.lighter=this.lowPower
   this.reset()
  }
- private get pixels(){return Math.min(this.limit,budgets[this.index])}
+ get pixels(){return Math.min(this.limit,budgets[this.index])}
+ get lite(){return this.lighter}
  sample(now:number){
   const gap=now-this.last
-  if(this.last>0&&gap>=2&&gap<=235){
-   this.elapsed+=Math.min(gap,48)
+  if(this.last>0&&gap>=2&&gap<=250){
+   this.elapsed+=Math.min(gap,55)
    this.count++
-   if(this.count===24){
+   if(this.count===12){
     const avg=this.elapsed/this.count
     this.count=this.elapsed=0
-    const high=this.pixels<=1048576?38:30
+    const high=this.pixels<=691200?26:21
     if(avg>high){
-     if(!this.lighter&&avg>33)this.lighter=true
-     if(avg>38||this.stable<0){
+     if(!this.lighter&&avg>22)this.lighter=true
+     if(avg>25||this.stable<0){
       const max=this.pixels*.94
       while(this.index<budgets.length-1&&budgets[this.index]>=max)this.index++
-      if(avg>44&&this.index<budgets.length-1&&this.pixels>1296000)this.index++
+      if(avg>34&&this.index<budgets.length-1)this.index++
      }
      this.stable=-1
-    }else if(avg<18.5){
+    }else if(avg<13.5){
      this.stable=Math.max(0,this.stable)+1
-     if(this.stable>=5){
-      if(this.index&&this.pixels<this.limit)this.index--
-      else this.lighter=false
+     if(this.stable>=8){
+      if(this.index>this.floorIndex&&this.pixels<this.limit)this.index--
+      else if(!this.lowPower)this.lighter=false
       this.stable=0
      }
     }else this.stable=0
    }
-  }else if(gap>235)this.reset()
+  }else if(gap>250)this.reset()
   this.last=now
   return {lite:this.lighter,pixels:this.pixels}
  }

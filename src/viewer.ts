@@ -1,18 +1,20 @@
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
-import {Campus,Point,WorldData,clamp,look,eye} from './walk'
-import {TourWalk,tours} from './tours'
+import {Campus,Jump,Point,WorldData,clamp,look,eye} from './walk'
 import {advance,floorPath} from './approach'
-import {worldModel} from './world'
-import {FrameBudget,stillPixels,motionSeconds} from './timing'
+import {detectLowPower,worldModel} from './world'
+import {FrameBudget,motionSeconds} from './timing'
 import {cutFor,flightSeconds,gate,stationView,View,walkFov} from './arrival'
 import {CampusMap} from './map'
 
+declare global{interface Window{__sy20Back?:()=>boolean}}
 const $=<E extends HTMLElement=HTMLButtonElement>(id:string)=>document.getElementById(id) as E
 const main=$<HTMLElement>('stage'),poster=$<HTMLImageElement>('poster'),cover=$<HTMLElement>('cover')
-const statusBar=$('status'),joystick=$('joystick')
+const statusBar=$('status'),pad=$<HTMLElement>('pad'),jumpBtn=$('jump')
 const reduced=matchMedia('(prefers-reduced-motion:reduce)')
 const coarse=matchMedia('(pointer:coarse)').matches
+const touchUI=coarse||/Android|Mobile|wv\b/i.test(navigator.userAgent)
+const lowPower=detectLowPower(coarse)
 const aerials:[string,Point,Point,number][]=[
  ['校园鸟瞰',[-144,221,-202],[-5,4,77],43],['北五马路校门',[4.976,1.889,-23.364],[1.986,5.673,-2],19.96],
  ['操场与礼堂',[-8,6.1,145],[-1,5.63,55],30],['蓝瓦红楼',[53,50,-110],[2,6,13],37.4],
@@ -41,22 +43,27 @@ let mode:Mode='walk',current=gate,aerial=0,stamp=0,ready=false,failed=false
 let yaw=0,pitch=0,offset=0,feet:Point=[0,0,0],alt=0,fov=64
 let map:CampusMap,flight:ReturnType<typeof flyIn>|undefined
 let approach:Point[]=[]
-let walker:TourWalk|undefined,moving=false
-let frame=0,previous=0,queued=0,quietTimer=0
+const jump=new Jump()
+let frame=0,previous=0,queued=0
 const budget=new FrameBudget()
+budget.configure(lowPower,touchUI)
 function pixelRatio(limit:number){
- const target=Math.min(devicePixelRatio,coarse?1.65:1.5,Math.sqrt(limit/(innerWidth*innerHeight)))
+ const target=Math.min(devicePixelRatio,touchUI?1.5:lowPower?1.25:1.5,Math.sqrt(limit/(innerWidth*innerHeight)))
  if(Math.abs(r.getPixelRatio()-target)>.035)r.setPixelRatio(target)
 }
 const pressed=new Set<string>(),pointers=new Map<number,[number,number]>()
-let joyX=0,joyY=0,joyId=-1
+let joyX=0,joyY=0,joyId=-1,joyMag=0
 const source=(i:number)=>i+'.webp?v=6'
 function message(s=''){statusBar.hidden=!s;statusBar.textContent=s}
+function updateControls(show:boolean){
+ const visible=show&&touchUI&&mode==='walk'&&!failed
+ pad.hidden=jumpBtn.hidden=!visible
+}
 
 function saveLocation(){
- // 主页停在校门时保留原网址，刷新仍能从全校鸟瞰进入。地点和参观分享链接直接到达。
- if(mode==='walk'&&current===gate&&!walker&&!location.hash)return
- const addr=walker?'#tour/'+tours.indexOf(walker.tour):'#'+mode+'/'+(mode==='orbit'?aerial:current)
+ // 主页停在校门时保留原网址，刷新仍能从全校鸟瞰进入。地点分享链接直接到达。
+ if(mode==='walk'&&current===gate&&!location.hash)return
+ const addr='#'+mode+'/'+(mode==='orbit'?aerial:current)
  if(addr!==location.hash)history.replaceState(null,'',addr)
 }
 function title(label:string){
@@ -68,11 +75,8 @@ function trackName(){
  if(current!==index){current=index;saveLocation()}
  title(label)
 }
-function stopTour(){
- walker=undefined;moving=false;approach=[];saveLocation()
-}
 function getWorld(){
- if(!loading)loading=worldModel(coarse).then(async m=>{
+ if(!loading)loading=worldModel(lowPower).then(async m=>{
   // 资源和影片一起下载，纹理上传和着色器编译留到镜头减速后。
   if(flight)await flight.settling
   await m.prepare(r,cam)
@@ -132,14 +136,9 @@ function flyIn(){
   else video.remove()
  }}
 }
-function draw(settled=false){
+function draw(initial=false){
  if(!ready||failed||mode==='photo')return
- const dynamic=mode!=='pano'&&!settled
- const {lite,pixels}=dynamic?budget.sample(performance.now()):{lite:false,pixels:stillPixels}
- clearTimeout(quietTimer)
- if(dynamic&&(lite||pixels<stillPixels*.85))quietTimer=window.setTimeout(()=>{
-  if(!frame&&!queued){budget.reset();draw(true)}
- },550)
+ const {lite,pixels}=mode==='pano'||initial?{lite:budget.lite,pixels:budget.pixels}:budget.sample(performance.now())
  pixelRatio(pixels)
  if(mode==='pano'){
   const u=sphere.uniforms
@@ -165,7 +164,8 @@ function requestDraw(){
 }
 function resize(){
  if(!r||!innerWidth||!innerHeight)return
- budget.resize(innerWidth*innerHeight*Math.min(devicePixelRatio,coarse?1.65:1.5)**2)
+ const cap=touchUI?1.5:lowPower?1.25:1.5
+ budget.resize(innerWidth*innerHeight*Math.min(devicePixelRatio,cap)**2)
  const previousAspect=cam.aspect
  r.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight
  if(mode==='walk'){
@@ -175,30 +175,35 @@ function resize(){
  if(mode==='orbit'&&ready)orbitHome()
  requestDraw()
 }
+function resetPad(){
+ joyId=-1;joyX=joyY=joyMag=0
+ pad.classList.remove('active','floating')
+ pad.style.left=pad.style.top=''
+ pad.firstElementChild!.setAttribute('style','')
+}
 function clearMotion(){
- pressed.clear();pointers.clear();joyX=joyY=0;joyId=-1;approach=[]
- joystick.hidden=true
+ pressed.clear();pointers.clear();approach=[]
+ jumpBtn.classList.remove('pressed')
+ resetPad()
 }
 function showPhoto(idx:number){
  const src=source(idx)
  poster.src=src;poster.alt=names[idx]??'北五马路校门'
  cover.style.opacity='1'
 }
-async function enter(next:Mode,idx:number,auto=-1,view?:View,opening=false){
+async function enter(next:Mode,idx:number,view?:View,opening=false){
  const id=++stamp
  if(!opening){flight?.dispose();flight=undefined}
  const instant=!!model&&(next==='orbit'||next==='walk')&&!failed
- clearMotion();ready=false;map.hide()
- cancelAnimationFrame(frame);cancelAnimationFrame(queued);clearTimeout(quietTimer)
+ clearMotion();ready=false;map.hide();updateControls(false)
+ cancelAnimationFrame(frame);cancelAnimationFrame(queued)
  frame=queued=0
- walker=auto>=0&&!failed?new TourWalk(campus,tours[auto]):undefined
- moving=!!walker
  mode=failed?'photo':next
  if(mode==='orbit')aerial=idx
  else current=idx
  const spot=view??stationView(campus,idx<7?gate:idx)
  ;({yaw,pitch,feet}=spot)
- alt=feet[2];fov=walkFov(innerWidth/innerHeight)
+ alt=feet[2];jump.reset(feet[2]);fov=walkFov(innerWidth/innerHeight)
  document.body.classList.toggle('orbit',idx<7)
  title(names[idx]);saveLocation();message()
  if(c)c.enabled=false
@@ -259,26 +264,29 @@ async function enter(next:Mode,idx:number,auto=-1,view?:View,opening=false){
   cover.style.opacity='0'
   flight?.dispose(true);flight=undefined
   document.body.classList.remove('loading')
-  revealMap()
-  if(moving)run()
+  revealMap();updateControls(true)
  }catch(error){
   if(id!==stamp)return
   console.error(error)
   flight?.dispose();flight=undefined
-  walker=undefined;moving=false;mode='photo';ready=true
+  mode='photo';ready=true
   showPhoto(idx);r.domElement.hidden=true
   document.body.classList.remove('loading')
+  updateControls(false)
   map.show({feet,yaw,pitch},true)
   message('三维画面未能载入，当前显示地点照片')
  }
 }
 function teleport(view:View,idx?:number){
  const i=idx??campus.place(view.feet)[0]
- enter('walk',i,-1,view)
+ enter('walk',i,view)
 }
-function manual(){
- if(walker)stopTour()
- approach=[]
+function doJump(){
+ if(!ready||failed||mode!=='walk'||map?.openNow)return
+ if(jump.start(feet[2])){
+  approach=[]
+  run()
+ }
 }
 function footstep(dx:number,dy:number){
  feet=campus.move(feet,dx,dy)
@@ -296,33 +304,29 @@ function update(now:number){
  const y=Number(pressed.has('KeyW')||pressed.has('ArrowUp'))-Number(pressed.has('KeyS')||pressed.has('ArrowDown'))+joyY
  yaw-=dt*(turns+(mode==='pano'?x:0))*1.35;pitch=clamp(pitch+dt*(tilt+(mode==='pano'?y:0))*1.23,-1.4,1.4)
  if(mode==='walk'){
-  if(moving&&walker){
-   ;({feet,yaw,pitch}=walker.step(feet,yaw,pitch,dt))
-   if(walker.done)stopTour()
-  }else if(approach.length){
+  if(pressed.has('Space')&&!jump.air)jump.start(feet[2])
+  if(approach.length){
    feet=advance(campus,feet,approach,dt*2.18)
   }else if(x||y){
-   const gain=dt*(pressed.has('ShiftLeft')||pressed.has('ShiftRight')?4.46:2.495)/Math.max(1,Math.hypot(x,y))
+   const sprint=pressed.has('ShiftLeft')||pressed.has('ShiftRight')
+   const baseSpeed=sprint?4.46:joyMag>.88?3.65:2.495
+   const gain=dt*baseSpeed/Math.max(1,Math.hypot(x,y))
    footstep((Math.sin(yaw)*y-Math.cos(yaw)*x)*gain,(Math.cos(yaw)*y+Math.sin(yaw)*x)*gain)
   }
-  alt+=(feet[2]-alt)*(1-Math.exp(-dt*14.7))
+  if(jump.air){
+   alt=jump.step(campus,feet,dt)
+  }else{
+   alt+=(feet[2]-alt)*(1-Math.exp(-dt*14.7))
+  }
   trackName()
  }
  draw()
- if(pressed.size||joyX||joyY||moving||approach.length||Math.abs(alt-feet[2])>.001)frame=requestAnimationFrame(update)
+ if(pressed.size||joyX||joyY||approach.length||jump.air||Math.abs(alt-feet[2])>.001)frame=requestAnimationFrame(update)
 }
-
 
 function pause(){
- moving=false;clearMotion()
+ clearMotion()
 }
-function toggleTour(){
- if(failed)return
- if(!walker){visit(0);return}
- if(moving)pause()
- else{moving=true;run()}
-}
-function visit(i:number){enter('walk',tours[i].from,i)}
 function zoom(factor:number){
  if(!ready||failed||mode==='photo')return
  if(mode==='orbit'){
@@ -353,13 +357,16 @@ function keyboard(){
    if(!actions.includes(e.code))return
   }
   if(!ready)return
-  if(e.code==='Escape'){if(moving)pause();else manual();clearMotion();return}
+  if(e.code==='Escape'){clearMotion();return}
   if(e.code==='Space'&&!(e.target instanceof HTMLButtonElement)){
-   e.preventDefault();if(!e.repeat)toggleTour();return
+   if(mode==='walk'){
+    e.preventDefault();pressed.add('Space');doJump()
+   }
+   return
   }
   if(e.code==='Equal'||e.code==='Minus'){zoom(e.code==='Equal'?.925:1.081);return}
   if(mode==='orbit'||mode==='photo'||!actions.includes(e.code))return
-  if(!e.code.startsWith('Shift')){manual();e.preventDefault()}
+  if(!e.code.startsWith('Shift')){approach=[];e.preventDefault()}
   pressed.add(e.code);run()
  })
  window.addEventListener('keyup',e=>pressed.delete(e.code))
@@ -367,38 +374,72 @@ function keyboard(){
  document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
 }
 function gestures(){
- let tap:[number,number]|null=null,stickOrigin:[number,number]=[0,0]
+ let tap:[number,number]|null=null,stickOrigin:[number,number]=[0,0],stickFloating=false
  const span=()=>{
   const [a,b]=pointers.values()
   return Math.max(1,Math.hypot(a[0]-b[0],a[1]-b[1]))
  }
+ function moveStick(cx:number,cy:number){
+  const dx=cx-stickOrigin[0],dy=cy-stickOrigin[1],dist=Math.hypot(dx,dy)
+  if(stickFloating&&dist<6&&!pad.classList.contains('active'))return
+  if(!pad.classList.contains('active')){
+   approach=[];tap=null
+   if(stickFloating){
+    pad.classList.add('floating')
+    pad.style.left=stickOrigin[0]+'px';pad.style.top=stickOrigin[1]+'px'
+   }
+   pad.classList.add('active')
+  }
+  const radius=40
+  joyX=dx/Math.max(radius,dist);joyY=-dy/Math.max(radius,dist)
+  joyMag=Math.min(1,dist/radius)
+  const knob=34
+  pad.firstElementChild!.setAttribute('style','transform:translate('+joyX*knob+'px,'+-joyY*knob+'px)')
+  run()
+ }
+ pad.addEventListener('pointerdown',e=>{
+  if(e.button!==0||!ready||mode!=='walk'||joyId!==-1)return
+  e.preventDefault();e.stopPropagation()
+  const rect=pad.getBoundingClientRect()
+  joyId=e.pointerId;stickFloating=false
+  stickOrigin=[rect.left+rect.width/2,rect.top+rect.height/2]
+  pad.setPointerCapture(e.pointerId)
+  moveStick(e.clientX,e.clientY)
+ })
+ pad.addEventListener('pointermove',e=>{
+  if(e.pointerId===joyId)moveStick(e.clientX,e.clientY)
+ })
+ const endPad=(e:PointerEvent)=>{if(e.pointerId===joyId)resetPad()}
+ pad.addEventListener('pointerup',endPad)
+ pad.addEventListener('pointercancel',endPad)
+ jumpBtn.addEventListener('pointerdown',e=>{
+  if(e.button!==0)return
+  e.preventDefault();e.stopPropagation()
+  jumpBtn.classList.add('pressed')
+  doJump()
+ })
+ const endJump=()=>jumpBtn.classList.remove('pressed')
+ jumpBtn.addEventListener('pointerup',endJump)
+ jumpBtn.addEventListener('pointercancel',endJump)
+ jumpBtn.addEventListener('pointerleave',endJump)
+
  main.addEventListener('pointerdown',e=>{
   if(e.button!==0)return
   if(flight){flight.skip();return}
   if(!ready||mode==='orbit'||mode==='photo')return
-  if(moving)pause()
   approach=[]
   main.setPointerCapture(e.pointerId)
   const pt:[number,number]=[e.clientX,e.clientY]
   tap=!pointers.size&&joyId===-1?pt:null
-  if(e.pointerType==='touch'&&mode==='walk'&&joyId===-1&&e.clientX<innerWidth*.46){
-   joyId=e.pointerId;stickOrigin=pt
+  if(e.pointerType==='touch'&&mode==='walk'&&joyId===-1&&e.clientX<innerWidth*.44){
+   joyId=e.pointerId;stickOrigin=pt;stickFloating=true
    return
   }
   pointers.set(e.pointerId,pt)
  })
  main.addEventListener('pointermove',e=>{
   if(e.pointerId===joyId){
-   const dx=e.clientX-stickOrigin[0],dy=e.clientY-stickOrigin[1],r=Math.hypot(dx,dy)
-   if(r<6&&joystick.hidden)return
-   if(joystick.hidden){
-    manual();tap=null
-    joystick.style.left=stickOrigin[0]+'px';joystick.style.top=stickOrigin[1]+'px'
-    joystick.hidden=false
-   }
-   joyX=dx/Math.max(33,r);joyY=-dy/Math.max(33,r)
-   joystick.firstElementChild!.setAttribute('style','transform:translate('+joyX*31+'px,'+-joyY*31+'px)')
-   run()
+   moveStick(e.clientX,e.clientY)
    return
   }
   const last=pointers.get(e.pointerId)
@@ -414,9 +455,9 @@ function gestures(){
  })
  function release(e:PointerEvent){
   if(e.pointerId===joyId){
-   joyId=-1;joyX=joyY=0;joystick.hidden=true
+   resetPad()
   }else if(!pointers.delete(e.pointerId))return
-  if(e.type==='pointerup'&&tap&&mode==='walk'&&!walker)goHere(e.clientX,e.clientY)
+  if(e.type==='pointerup'&&tap&&mode==='walk')goHere(e.clientX,e.clientY)
   tap=null
  }
  main.addEventListener('pointerup',release)
@@ -429,13 +470,12 @@ function gestures(){
  },{passive:false})
 }
 function address(){
- const [,kind,num]=/^#(walk|pano|orbit|photo|tour)\/(\d+)$/.exec(location.hash)||[]
+ const [,kind,num]=/^#(walk|pano|orbit|photo)\/(\d+)$/.exec(location.hash)||[]
  const i=Number(num)
- if(kind==='tour'&&tours[i]){visit(i);return}
  if(kind==='orbit'&&aerials[i])return enter('orbit',i)
  if(kind==='photo'&&names[i])return enter('photo',i)
  if((kind==='pano'||kind==='walk')&&i>=7&&names[i])return enter(kind,i)
- return enter('walk',gate,-1,undefined,true)
+ return enter('walk',gate,undefined,true)
 }
 async function initialize(){
  if(!location.hash&&!reduced.matches)flight=flyIn()
@@ -446,9 +486,10 @@ async function initialize(){
  const nav:WorldData=await data.json()
  campus=new Campus(nav);names.push(...nav.stations.map(s=>s[0]))
  map=new CampusMap(campus,pause,teleport)
+ window.__sy20Back=()=>{if(map?.openNow){map.close();return true}return false}
  try{
-  r=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'high-performance'})
-  pixelRatio(stillPixels)
+  r=new T.WebGLRenderer({alpha:false,antialias:!lowPower,powerPreference:'high-performance'})
+  pixelRatio(budget.pixels)
   r.domElement.hidden=true;main.append(r.domElement)
   c=new OrbitControls(cam,r.domElement);c.enabled=false
   c.minDistance=2.4;c.maxDistance=1300;c.maxPolarAngle=Math.PI*.496

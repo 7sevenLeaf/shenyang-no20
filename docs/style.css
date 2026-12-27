@@ -30,13 +30,36 @@ canvas:active{cursor:grabbing}
 .loading main:after{content:"";position:absolute;bottom:0;left:0;width:30%;height:2px;z-index:2;background:linear-gradient(90deg,transparent,#fce5b2,transparent);animation:load 2.4s linear infinite}
 @keyframes load{from{transform:translateX(-100%)}to{transform:translateX(334%)}}
 #status,#feedback{position:absolute;z-index:4;bottom:max(5%,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#101a1ef0;border-bottom:1px solid #e7cab6a8;color:#fff8e8;font-size:14px;letter-spacing:.04em;text-align:center;padding:9px 19px;pointer-events:none;width:max-content;max-width:90%}
-#joystick{position:fixed;z-index:2;width:98px;height:98px;display:grid;place-items:center;pointer-events:none;border-radius:50%;background:#0d141e50;border:1px solid #fff8;transform:translate(-50%,-50%)}
-#joystick i{width:34px;height:34px;background:#fff9;border:1px solid #fffd;border-radius:50%}
+#pad{
+ position:fixed;z-index:3;left:max(26px,env(safe-area-inset-left));bottom:max(22px,env(safe-area-inset-bottom));
+ width:116px;height:116px;display:grid;place-items:center;border-radius:50%;touch-action:none;
+ background:radial-gradient(closest-side,#10191c78,#0c1518b2);
+ border:1.5px solid #e9dfc160;box-shadow:0 2px 14px #02080a60,inset 0 0 0 1px #51f6eb22;
+ animation:reveal .35s both;
+}
+#pad.floating{transform:translate(-50%,-50%);bottom:auto}
+#pad.active{border-color:#51f6ebb8;box-shadow:0 2px 18px #02121688,inset 0 0 16px #51f6eb28}
+#pad i{
+ width:44px;height:44px;border-radius:50%;pointer-events:none;will-change:transform;
+ background:radial-gradient(circle at 35% 30%,#fffdf4e6,#b9c8c5cc);
+ border:1.5px solid #fff8e2;box-shadow:0 2px 8px #04101288;
+}
+#jump{
+ position:fixed;z-index:3;right:max(28px,env(safe-area-inset-right));bottom:max(30px,env(safe-area-inset-bottom));
+ width:68px;height:68px;display:grid;place-items:center;border-radius:50%;touch-action:none;
+ color:#fff8e6;
+ background:radial-gradient(closest-side,#192629d2,#10191ce8);
+ border:2px solid #f2cd86b8;box-shadow:0 2px 14px #02080a75,inset 0 0 0 1px #fffbdd40;
+ transition:transform .08s,border-color .1s,box-shadow .1s;
+ animation:reveal .35s both;
+}
+#jump svg{width:28px;height:28px;filter:drop-shadow(0 1px 2px #001012)}
+#jump:active,#jump.pressed{transform:scale(.9);border-color:var(--ice);color:var(--ice);box-shadow:0 0 16px #51f6eb66,inset 0 0 12px #51f6eb38}
 
 /* 表圈保持正向，地面随脚步平移，亮箭头和视野扇形随转头旋转。 */
 #minimap{
  position:fixed;z-index:3;left:max(var(--edge),env(safe-area-inset-left));top:max(var(--edge),env(safe-area-inset-top));
- width:clamp(134px,12.6vw,184px);aspect-ratio:1;border-radius:50%;padding:6px;
+ width:clamp(134px,12.6vw,184px);aspect-ratio:1;border-radius:50%;padding:6px;contain:layout style paint;
  background:linear-gradient(145deg,#eee3c6,#47483b 23%,#1d2426 55%,#a09a87 85%,#f7ebce);
  box-shadow:0 2px 14px #02070765,0 1px 2px #02080880,inset 0 0 0 1px #fffbdd75;
  animation:reveal .45s both;
@@ -53,7 +76,7 @@ canvas:active{cursor:grabbing}
 .rim{inset:2px;background:repeating-conic-gradient(#f0ead4ad 0deg 1deg,transparent 1deg 10deg);mask:radial-gradient(closest-side,transparent calc(100% - 4px),#000 calc(100% - 3px),#000 calc(100% - 1px),transparent 100%)}
 #minimap:after{inset:3px;background:repeating-conic-gradient(from -1deg,#f8efd0 0deg 2deg,transparent 2deg 90deg);mask:radial-gradient(closest-side,transparent calc(100% - 8px),#000 calc(100% - 7px))}
 @media(hover:hover){#minimap:hover{box-shadow:0 0 0 2px var(--gold),0 3px 24px #01181ebd}}
-.player{position:absolute;top:50%;left:50%;width:0;height:0;pointer-events:none;color:var(--ice);z-index:3}
+.player{position:absolute;top:50%;left:50%;width:0;height:0;pointer-events:none;color:var(--ice);z-index:3;will-change:transform}
 .player:before,.player:after,.player svg{position:absolute;content:"";left:0;top:0;transform:translate(-50%,-50%)}
 .player svg{width:26px;height:26px;filter:drop-shadow(0 1px 2px #001719) drop-shadow(0 0 2px #004c54c9)}
 .player:before{width:114px;height:114px;border-radius:50%;background:conic-gradient(from -35deg,#72ffedde 0 70deg,transparent 70deg);mask:radial-gradient(closest-side,#000 15%,transparent)}
@@ -61,8 +84,8 @@ canvas:active{cursor:grabbing}
 @keyframes reveal{from{opacity:0}to{opacity:1}}
 
 /* 全图用同一张正射底图。图幅以米为单位，校区外压暗。 */
-#atlas{position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;margin:0;border:0;padding:0;overflow:hidden;color:inherit;background:radial-gradient(ellipse at 38% 44%,#35413e,#151f21 74%);overscroll-behavior:contain}
-#atlas[open]{display:flex;animation:reveal .18s ease-out both}
+#atlas{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;padding:0;overflow:hidden;color:inherit;background:radial-gradient(ellipse at 38% 44%,#35413e,#151f21 74%);overscroll-behavior:contain}
+#atlas[open]{display:flex}
 #atlas::backdrop{background:#091213cf}
 #chart{position:relative;container-type:size;flex:1;min-height:0;overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at center,transparent 55%,#060f1373)}
 #survey{
@@ -205,5 +228,8 @@ h2:after{content:"";flex:1;height:1px;background:linear-gradient(to right,#d3bf8
  #selection{padding:0 0 8px}
  .choices{gap:6px}
  #minimap{width:94px}
+ #pad{width:104px;height:104px;left:max(22px,env(safe-area-inset-left));bottom:max(16px,env(safe-area-inset-bottom))}
+ #pad i{width:40px;height:40px}
+ #jump{width:64px;height:64px;right:max(24px,env(safe-area-inset-right));bottom:max(24px,env(safe-area-inset-bottom))}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

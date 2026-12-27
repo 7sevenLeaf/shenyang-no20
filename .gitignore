@@ -4,3 +4,4 @@ tmp/
 *.blend1
 __pycache__/
 docs/campus.glb
+*.apk
