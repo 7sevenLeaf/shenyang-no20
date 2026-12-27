@@ -3,7 +3,7 @@ const assert=require('node:assert/strict')
 const fs=require('node:fs')
 const {gunzipSync}=require('node:zlib')
 const {buildSync}=require('esbuild')
-const bundle=buildSync({stdin:{contents:"export * from './src/walk';export * from './src/tours';export * from './src/approach';export * from './src/occlusion';export * from './src/timing';",resolveDir:process.cwd(),loader:'ts'},platform:'node',bundle:true,format:'cjs',write:false})
+const bundle=buildSync({stdin:{contents:"export * from './src/walk';export * from './src/tours';export * from './src/approach';export * from './src/occlusion';export * from './src/timing';export * from './src/arrival';export * from './src/waypoints';",resolveDir:process.cwd(),loader:'ts'},platform:'node',bundle:true,format:'cjs',write:false})
 const lib={exports:{}}
 new Function('module',bundle.outputFiles[0].text)(lib)
 const {Campus,tours,pathFor,TourWalk,circuitId,heading,look,flat,angle}=lib.exports
@@ -165,13 +165,7 @@ test('全程和分段参观在手机及电脑帧率下可连续走完，进门�
  for(const rates of [[1/60],[.22,.061,.11,.19,.042,.178]]){
   for(const [i,t] of tours.entries()){
    const w=new TourWalk(campus,t)
-   let feet=campus.spawn(t.from)
-   const [,loc,target]=nav.stations[t.from-7]
-   let [yaw,pitch]=look(loc,target)
-   if(t.from===13){
-    const entry=campus.spawn(7)
-    yaw=heading(entry[0]-feet[0],entry[1]-feet[1]);pitch=.096
-   }
+   let {feet,yaw,pitch}=lib.exports.stationView(campus,t.from)
    const places=new Set([t.from])
    let secs=0,step=0
    while(!w.done&&secs<785){
@@ -307,4 +301,91 @@ test('遮挡面与原树种对应的多方向树冠资源完整',()=>{
  }
  assert.deepEqual([...plants].sort((a,b)=>a-b),[0,1,2,3,4,5,6,7,8,9])
  for(const [,,kind,,,,row] of model.draw)assert.ok(row===-1&&kind!=='tree'||plants.has(row))
+})
+
+test('漫游界面只保留小地图，传送操作全部收在全图里',()=>{
+ const html=read('index.html').toString()
+ const [before,after]=html.split('<dialog ')
+ assert.deepEqual([...before.matchAll(/<button id="(\w+)"/g)].map(m=>m[1]),['minimap'])
+ assert.ok(!/<(?:header|nav|h[1-6])\b/.test(before))
+ assert.ok(after.includes('id="atlas"')&&after.includes('id="saveHere"')&&after.includes('id="savePick"'))
+ assert.ok(!after.split('</dialog>')[1].includes('<button'))
+ const css=read('style.css').toString()
+ const zOf=sel=>{
+  const m=css.match(new RegExp(sel+'\\s*\\{[^}]*?z-index\\s*:\\s*(\\d+)'))
+  assert.ok(m,'缺少层级定义 '+sel)
+  return Number(m[1])
+ }
+ assert.ok(zOf('#minimap')>zOf('#cover'),'小地图层级须高于封面底图')
+ assert.ok(zOf('#status,#feedback')>zOf('#minimap'),'状态提示层级须高于小地图')
+ const viewer=fs.readFileSync('src/viewer.ts','utf8')
+ assert.ok(/main\.addEventListener\('touchmove',[^)]*preventDefault\(\)/.test(viewer),'须阻止触控滑动触发惯性滚动')
+ const mapSrc=fs.readFileSync('src/map.ts','utf8')
+ const order=(mapSrc.match(/const order=\[([^\]]+)\]/)?.[1]||'').split(',').map(Number)
+ assert.deepEqual([...order].sort((a,b)=>a-b),nav.stations.map((_,j)=>j+7),'全图地点列表须完整覆盖所有地点')
+})
+
+test('小地图和全图使用同一坐标，所有地点可以从底图精确换回原位置',()=>{
+ const {project,unproject,compass,plan}=lib.exports
+ assert.deepEqual(dimensions('maps/plan.webp'),[plan.side*8,plan.side*8])
+ for(let i=7;i<7+nav.stations.length;i++){
+  const p=campus.spawn(i),[u,v]=project(p)
+  assert.ok(u>0&&u<100&&v>0&&v<100)
+  assert.ok(flat(p,unproject(u/100,v/100))<1e-8)
+ }
+ const origin=campus.spawn(13),[x,y]=project(origin)
+ for(const target of [campus.spawn(7),campus.spawn(16),campus.spawn(23),campus.spawn(22)]){
+  const [u,v]=project(target)
+  const rot=compass(heading(target[0]-origin[0],target[1]-origin[1]))
+  assert.ok(Math.abs(angle(rot-Math.atan2(u-x,y-v)))<1e-8,'箭头与实际行进方向不一致')
+ }
+})
+
+test('传送点保留楼层和视角，墙、石球、校外空白与损坏的存档不会成为落点',()=>{
+ const {stationView,pickGround,sameSpot,readPins}=lib.exports
+ const pins=nav.stations.map(([name],j)=>({name,...stationView(campus,j+7)}))
+ const upper=pins[12-7]
+ assert.ok(upper.feet[2]>5)
+ const lower=pickGround(campus,...upper.feet)
+ assert.ok(lower&&lower[2]<2&&!sameSpot(upper,{feet:lower}))
+ for(const [x,y] of [[.275,-11.91],[3.2,.08],[0,200]])assert.equal(pickGround(campus,x,y),null)
+ const invalid=[null,{},'异常',{...upper,pitch:2},{...upper,feet:[0,200,0]},{...upper,feet:[.275,-11.91,.023]}]
+ assert.deepEqual(readPins(campus,JSON.stringify([...pins,...invalid])),pins)
+ assert.deepEqual(readPins(campus,'['),[])
+ assert.deepEqual(readPins(campus,null),[])
+})
+
+test('三种开场从高空平稳减速，到达校门时位置、朝向和视角与漫游相同',()=>{
+ const {cuts,cutFor,arrival,gate,stationView,eye,flightSeconds,walkFov}=lib.exports
+ const home=stationView(campus,gate)
+ assert.equal(gate,13)
+ for(const clip of cuts){
+  const aspect=clip.width/clip.height
+  assert.equal(cutFor(aspect),clip)
+  const file='maps/'+clip.name
+  assert.deepEqual(dimensions(file+'.webp'),[clip.width,clip.height])
+  const movie=read(file+'.mp4'),head=movie.indexOf('mvhd'),track=movie.indexOf('avc1',100),samples=movie.indexOf('stsz')
+  assert.equal(movie.toString('ascii',4,8),'ftyp')
+  assert.ok(head>0&&track>0&&samples>0&&movie.indexOf('moov')<movie.indexOf('mdat'))
+  assert.equal(movie.readUInt16BE(track+28)/movie.readUInt16BE(track+30),aspect)
+  assert.equal(movie.readUInt32BE(head+20)/movie.readUInt32BE(head+16),flightSeconds)
+  const count=movie.readUInt32BE(samples+12)
+  assert.equal(count,60*flightSeconds)
+  let prev=arrival(0,aspect,home)
+  assert.ok(prev.at[2]>170)
+  for(let j=1;j<count;j++){
+   const view=arrival(j/(count-1),aspect,home)
+   assert.ok(view.at[2]<=prev.at[2]&&flat(view.at,home.feet)<=flat(prev.at,home.feet))
+   assert.ok(Math.abs(view.pitch-prev.pitch)<.02&&Math.abs(view.yaw-prev.yaw)<.02)
+   if(j===1||j===count-1)assert.ok(Math.hypot(...view.at.map((v,i)=>v-prev.at[i]))<.02)
+   prev=view
+  }
+  assert.deepEqual(prev.at,[home.feet[0],home.feet[1],home.feet[2]+eye])
+  assert.ok(Math.abs(prev.yaw-home.yaw)<1e-8&&Math.abs(prev.pitch-home.pitch)<1e-8)
+  assert.equal(prev.fov,walkFov(aspect))
+ }
+ assert.equal(cutFor(390/844).name,'arrival-portrait')
+ assert.equal(cutFor(768/1024).name,'arrival-tablet')
+ assert.equal(cutFor(16/9).name,'arrival')
+ assert.ok(walkFov(2.4)<walkFov(16/9))
 })

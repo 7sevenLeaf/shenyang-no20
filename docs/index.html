@@ -3,88 +3,62 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#312823">
+<meta name="theme-color" content="#11191b">
 <title>沈阳市第二十中学 · 北五马路 41 号老校区漫游</title>
-<meta name="description" content="沿北五马路走进沈阳市第二十中学老校区。自由漫游、自动参观，或环看用 Blender 渲染的教室、图书角和操场。部分室内布局为推定。">
-<link rel="stylesheet" href="style.css?v=6">
+<meta name="description" content="从空中俯瞰沈阳市第二十中学老校区，降落在北五马路校门前。步行探索校园，打开小地图查看位置、设置传送点。部分布局为推定。">
+<link rel="stylesheet" href="style.css?v=7">
 <link rel="icon" type="image/svg+xml" href="red.svg">
-<link rel="preload" as="image" href="13.webp?v=6">
+<link rel="preload" as="fetch" href="walk.json?v=6" crossorigin>
+<script defer src="app.js?v=7"></script>
 </head>
-<body>
+<body class="loading">
 <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-<symbol id="walk" viewBox="0 0 24 24"><circle cx="13.7" cy="4" r="1.65"/><path d="M7 21l3.5-5.1L12 8l-4.8 2L6 13m6-5 3.3 4.3 3.7.9M11 14l4 2 2 5"/></symbol>
-<symbol id="sphere" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.9"/><ellipse cx="12" cy="12" rx="8.9" ry="3.82"/><path d="M12 3v18"/></symbol>
-<symbol id="picture" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="9" r="1.2"/><path d="m3 17 5-4 3 2 5-5 5 5"/></symbol>
-<symbol id="overview" viewBox="0 0 24 24"><path d="m2 8 10-5 10 5-10 5L2 8Zm1 4.7 9 4.5 9-4.5M3 17l9 4.5 9-4.5"/></symbol>
-<symbol id="full" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5"/></symbol>
-<symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.2 9.4a2.9 2.9 0 1 1 4.9 2.05c-1.05.91-2.1 1.02-2.1 2.55m0 3v.1"/></symbol>
-<symbol id="pin" viewBox="0 0 24 24"><path d="M12 22s7.5-7.5 7.5-13a7.5 7.5 0 1 0-15 0C4.5 14.5 12 22 12 22Z"/><circle cx="12" cy="9" r="2.6"/></symbol>
-<symbol id="path" viewBox="0 0 24 24"><circle cx="5.5" cy="17.5" r="2.5"/><path d="M8 17.5h8.5a2.75 2.75 0 0 0 0-5.5h-9a3 3 0 1 1 0-6h6"/><path d="M14 9V3l6 3-6 3Z"/></symbol>
-<symbol id="up" viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></symbol>
-<symbol id="next" viewBox="0 0 24 24"><path d="m8 5 7 7-7 7"/></symbol>
-<symbol id="x" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
-<symbol id="rotate" viewBox="0 0 24 24"><path d="M5 5v5h5m-5 0a7.8 7.8 0 1 1-.2 4"/></symbol>
-<symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6.5 4.6a1 1 0 0 1 1.5-.9l12 7.4a1.1 1.1 0 0 1 0 1.8L8 20.3a1 1 0 0 1-1.5-.9Z"/></symbol>
-<symbol id="pause" viewBox="0 0 24 24"><path stroke-width="3.8" d="M8 6v12M16 6v12"/></symbol>
+ <symbol id="arrow" viewBox="0 0 32 32"><path d="M16 2 28 29 16 23 4 29Z" stroke-linejoin="round" stroke-width="2" stroke="#072930" fill="currentColor"/><path d="M16 5 25 26 16 21Z" stroke="none" fill="#fff"/></symbol>
+ <symbol id="diamond" viewBox="0 0 24 24"><path d="M12 1 23 12 12 23 1 12Z" fill="#111c20" stroke-width="1.5"/><path d="M12 7 17 12 12 17 7 12Z" fill="currentColor" stroke="none"/></symbol>
+ <symbol id="flag" viewBox="0 0 24 24"><path d="M5 22V3m0 1 5-1 4 1 6-1v11l-6 1-4-1-5 1" stroke-width="2"/><path d="m6 5 4-1 4 1 5-1v9l-5 1-4-1-4 1Z" fill="currentColor" stroke="none"/></symbol>
+ <symbol id="close" viewBox="0 0 24 24"><path d="M5 5 19 19M19 5 5 19"/></symbol>
+ <symbol id="go" viewBox="0 0 24 24"><path d="m8 5 7 7-7 7"/></symbol>
 </svg>
-<main id="stage"><img alt="北五马路老校区正门" id="poster" src="13.webp?v=6" fetchpriority="high"></main>
-<header class="bar">
- <div class="brand"><img src="red.svg" alt=""><div><h1>沈阳市第二十中学</h1><span>北五马路 41 号 · 老校区</span></div></div>
- <nav class="modes frost" aria-label="浏览方式">
-  <button data-mode="pano" aria-pressed="true"><svg><use href="#sphere"/></svg>高清全景</button>
-  <button data-mode="walk"><svg><use href="#walk"/></svg>自由漫游</button>
-  <button data-mode="orbit"><svg><use href="#overview"/></svg>鸟瞰</button>
- </nav>
- <div class="tools">
-  <button id="helpBtn" title="操作与复原说明" aria-label="操作与复原说明" class="frost icon"><svg><use href="#help"/></svg></button>
-  <button id="fullBtn" title="全屏" aria-label="全屏" class="frost icon"><svg><use href="#full"/></svg></button>
- </div>
-</header>
-<div id="status" class="frost" role="status">正在载入全景</div>
-<section id="viewTools" class="frost" aria-label="视角工具">
- <button class="icon" aria-label="查看高清图" title="查看高清图" id="still"><svg><use href="#picture"/></svg></button>
- <button class="icon" aria-label="放大" title="放大" id="plus">＋</button>
- <button class="icon" aria-label="缩小" title="缩小" id="minus">−</button>
- <button class="icon" aria-label="回到当前地点" title="回到当前地点" id="center"><svg><use href="#rotate"/></svg></button>
-</section>
-<div id="joystick" hidden aria-hidden="true"><div></div></div>
-<footer>
- <div class="foot-left">
-  <button class="frost" id="places" aria-haspopup="dialog" aria-controls="gallery">
-   <svg><use href="#pin"/></svg><span id="placeName">北五马路</span><svg><use href="#up"/></svg>
-  </button>
-  <button id="ahead" class="frost icon" title="下一站" aria-label="下一站"><svg><use href="#next"/></svg></button>
- </div>
- <div class="foot-center">
-  <div id="hint" class="frost">拖动画面环看四周</div>
-  <div class="frost" id="tour">
-   <button id="start"><svg><use href="#play"/></svg><span>自动参观</span></button>
-   <button id="route" aria-label="选择参观路线" title="选择参观路线" aria-haspopup="dialog"><svg><use href="#path"/></svg>选路线</button>
-   <button class="icon" id="end" title="结束参观" aria-label="结束参观" hidden><svg><use href="#x"/></svg></button>
+<main id="stage" tabindex="-1" aria-label="校园漫游">
+ <div id="cover"><img id="poster" alt="" fetchpriority="high"></div>
+</main>
+<div id="status" role="status" hidden></div>
+<div id="joystick" aria-hidden="true" hidden><i></i></div>
+<button id="minimap" aria-label="打开校园地图" aria-keyshortcuts="M" aria-haspopup="dialog" aria-controls="atlas" hidden>
+ <span class="lens" aria-hidden="true">
+  <span id="miniTerrain" class="terrain"><img src="maps/plan.webp?v=7" alt="" fetchpriority="low"></span>
+  <span id="bearing" class="player"><svg><use href="#arrow"/></svg></span>
+ </span>
+ <span class="rim" aria-hidden="true"></span>
+</button>
+<dialog id="atlas" aria-labelledby="atlasTitle">
+ <section id="chart" aria-label="校园平面图">
+  <div id="survey" class="terrain">
+   <svg id="boundary" viewBox="-172 -90 336 336" aria-hidden="true">
+    <path fill-rule="evenodd" d="M-172-90H164V246H-172ZM-57-23.4H88V179H-89.5V75H-71V52H-57Z"/>
+   </svg>
+   <div id="landmarks"></div><div id="savedMarkers"></div>
+   <span id="target" hidden></span>
+   <span id="location" class="player" role="img" aria-label="当前位置"><svg><use href="#arrow"/></svg></span>
   </div>
- </div>
- <button class="frost note" id="note">复原说明 · 局部推定</button>
-</footer>
-<dialog id="gallery" aria-labelledby="galleryHead">
- <div class="sheetHead"><h2 id="galleryHead">选择地点</h2><button class="icon close" aria-label="关闭"><svg><use href="#x"/></svg></button></div>
- <div class="scroll" id="sights"></div>
+  <div class="scale" aria-hidden="true">20 米</div>
+  <div id="feedback" role="status" hidden></div>
+ </section>
+ <section id="directory" aria-label="地点与传送">
+  <header><h1 id="atlasTitle">校园地图</h1><button class="plain" id="dismiss" aria-label="关闭地图" autofocus><svg><use href="#close"/></svg></button></header>
+  <div class="position">
+   <svg class="needle"><use href="#arrow"/></svg>
+   <div><span id="whereLabel">当前位置</span><strong id="here"></strong></div>
+   <button class="fix" id="saveHere"><svg><use href="#flag"/></svg>固定当前位置</button>
+  </div>
+  <div id="selection" hidden>
+   <div class="picked"><span id="pickedName"></span><button id="clearPick" class="plain" aria-label="取消选点"><svg><use href="#close"/></svg></button></div>
+   <div class="choices"><button id="savePick" class="fix"><svg><use href="#flag"/></svg>设为传送点</button><button id="goPick">传送到这里<svg><use href="#go"/></svg></button></div>
+  </div>
+  <div id="roster" tabindex="-1">
+   <section id="personal" hidden><h2>我的传送点</h2><div id="savedList"></div></section>
+   <section><h2>快速传送</h2><div id="destinations"></div></section>
+  </div>
+ </section>
 </dialog>
-<dialog id="routes" aria-labelledby="routesHead">
- <div class="sheetHead"><h2 id="routesHead">自动参观</h2><button class="icon close" aria-label="关闭"><svg><use href="#x"/></svg></button></div>
- <div class="scroll" id="paths"></div>
-</dialog>
-<dialog id="guide" aria-labelledby="guideHead">
- <div class="sheetHead"><h2 id="guideHead">漫游老校区</h2><button class="icon close" aria-label="关闭"><svg><use href="#x"/></svg></button></div>
- <div class="scroll guide">
-  <h3>怎么走</h3>
-  <p>点“自动参观”从校门走进教室。想逛一圈，就在“选路线”里点“走遍老校区”，全程约 11 分半。途中可以暂停，或点“自由漫游”自己走。</p>
-  <p>电脑用方向键或 W、A、S、D 移动，拖动转头，按住 Shift 快走。手机用左侧摇杆移动，右侧滑动转头。点近处的地面，可绕开桌椅走过去。</p>
-  <p>点左下角的地点名可以换位置。选“高清全景”到附近的固定视点环看，切回“自由漫游”就能从刚才的位置接着走。选“鸟瞰”可旋转查看整个校园。</p>
-  <h3>复原依据</h3>
-  <p>依据沈阳市文保图、卫星影像和老校区公开照片，用 Blender 重建。主要参考 2020 至 2024 年的校园风貌。楼高、房间顺序、楼梯与图书角的连接、部分场馆位置和街区远景有推定。</p>
-  <p>全景为模型渲染，实时漫游简化了树叶、灯光和部分家具。美术教室、录播教室和演播厅的位置与陈设、陀螺园雕塑及展板内容为示意。请勿用于现实导航。</p>
-  <a href="https://github.com/7sevenLeaf/shenyang-no20#readme" target="_blank" rel="noopener">查看参考资料与 Blender 工程 ↗</a>
- </div>
-</dialog>
-<script defer src="app.js?v=6"></script>
 </body></html>

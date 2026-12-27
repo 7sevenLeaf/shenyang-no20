@@ -82,7 +82,7 @@ async function floors(){
  tex.flipY=false
  const ctx=document.createElement('canvas')
  ctx.width=atlas.size[0];ctx.height=atlas.size[1]
- const g=ctx.getContext('2d')!
+ const g=ctx.getContext('2d',{willReadFrequently:true})!
  g.drawImage(tex.image,0,0)
  const mono=new Uint8Array(ctx.width*ctx.height)
  for(let y=0;y<ctx.height;y+=256){
