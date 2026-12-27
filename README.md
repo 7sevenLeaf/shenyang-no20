@@ -1,23 +1,23 @@
 # 沈阳市第二十中学 · 北五马路 41 号
 
-[从空中进入校园](https://7sevenleaf.github.io/shenyang-no20/?v=8)　·　[自由漫游](https://7sevenleaf.github.io/shenyang-no20/?v=8#walk/13)　·　[高清全景](https://7sevenleaf.github.io/shenyang-no20/?v=8#pano/13)　·　[鸟瞰校园](https://7sevenleaf.github.io/shenyang-no20/?v=8#orbit/0)　·　[下载安卓横屏版 APK](https://github.com/7sevenLeaf/shenyang-no20/releases/latest/download/shenyang-no20-android-landscape.apk)　·　[下载 Blender 工程](https://raw.githubusercontent.com/7sevenLeaf/shenyang-no20/main/%E6%B2%88%E9%98%B3%E5%B8%82%E7%AC%AC%E4%BA%8C%E5%8D%81%E4%B8%AD%E5%AD%A6%C2%B7%E5%8C%97%E4%BA%94%E9%A9%AC%E8%B7%AF41%E5%8F%B7.blend)
+[从空中进入校园](https://7sevenleaf.github.io/shenyang-no20/?v=9)　·　[自由漫游](https://7sevenleaf.github.io/shenyang-no20/?v=9#walk/13)　·　[高清全景](https://7sevenleaf.github.io/shenyang-no20/?v=9#pano/13)　·　[鸟瞰校园](https://7sevenleaf.github.io/shenyang-no20/?v=9#orbit/0)　·　[下载安卓横屏版 APK](https://github.com/7sevenLeaf/shenyang-no20/releases/latest/download/shenyang-no20-android-landscape.apk)　·　[下载 Blender 工程](https://raw.githubusercontent.com/7sevenLeaf/shenyang-no20/main/%E6%B2%88%E9%98%B3%E5%B8%82%E7%AC%AC%E4%BA%8C%E5%8D%81%E4%B8%AD%E5%AD%A6%C2%B7%E5%8C%97%E4%BA%94%E9%A9%AC%E8%B7%AF41%E5%8F%B7.blend)
 
-[![北五马路上的红楼正门](docs/13.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=8)
+[![北五马路上的红楼正门](docs/13.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=9)
 
 进入主页后，镜头从校园上空飞到北五马路校门前。轻点画面或按 Esc 可跳过开场。系统打开“减少动态效果”时，或从上面的地点链接进入时，直接到达起点。
 
-点左上角的小地图或按 M 展开校园平面图。青色箭头表示你的位置和朝向。点地标或在列表里选一个地点，即可传送到那里。
+点左上角的小地图或按 M 展开校园平面图。青色箭头表示你的位置和朝向。点地标或在列表里选一个地点，即可传送到那里。点右上角设置按钮可随时调节视野大小、视角灵敏度、陀螺仪体感视角、反转垂直视角、行走速度、画质档位、画面亮度，以及小地图与帧率显示。
 
 - 点“固定当前位置”，记下脚下的位置、所在楼层和朝向。也可以在图上点选空地，再点“设为传送点”。
 - 点金色旗帜或“我的传送点”里的地名即可返回。传送点保存在当前浏览器里，刷新后仍能使用。点名称右侧的 × 可移除。
 
 电脑用方向键或 W、A、S、D 行走，空格跳跃，拖动转头，按住 Shift 快走。J、L 左右转头，I、K 抬头低头。手机和平板横屏时用左下角摇杆移动、右下角按钮跳跃，右侧空白处滑动转头。点近处地面可绕开桌椅前进。
 
-| [老楼走廊](https://7sevenleaf.github.io/shenyang-no20/?v=8#pano/8) | [教室](https://7sevenleaf.github.io/shenyang-no20/?v=8#pano/9) | [图书角](https://7sevenleaf.github.io/shenyang-no20/?v=8#pano/10) |
+| [老楼走廊](https://7sevenleaf.github.io/shenyang-no20/?v=9#pano/8) | [教室](https://7sevenleaf.github.io/shenyang-no20/?v=9#pano/9) | [图书角](https://7sevenleaf.github.io/shenyang-no20/?v=9#pano/10) |
 | --- | --- | --- |
-| [![老楼走廊](docs/preview/8.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=8#pano/8) | [![教室](docs/preview/9.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=8#pano/9) | [![图书角](docs/preview/10.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=8#pano/10) |
-| [图书馆](https://7sevenleaf.github.io/shenyang-no20/?v=8#pano/23) | [报告厅](https://7sevenleaf.github.io/shenyang-no20/?v=8#pano/17) | [操场](https://7sevenleaf.github.io/shenyang-no20/?v=8#pano/15) |
-| [![图书馆](docs/preview/23.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=8#pano/23) | [![报告厅](docs/preview/17.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=8#pano/17) | [![操场](docs/preview/15.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=8#pano/15) |
+| [![老楼走廊](docs/preview/8.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=9#pano/8) | [![教室](docs/preview/9.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=9#pano/9) | [![图书角](docs/preview/10.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=9#pano/10) |
+| [图书馆](https://7sevenleaf.github.io/shenyang-no20/?v=9#pano/23) | [报告厅](https://7sevenleaf.github.io/shenyang-no20/?v=9#pano/17) | [操场](https://7sevenleaf.github.io/shenyang-no20/?v=9#pano/15) |
+| [![图书馆](docs/preview/23.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=9#pano/23) | [![报告厅](docs/preview/17.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=9#pano/17) | [![操场](docs/preview/15.webp)](https://7sevenleaf.github.io/shenyang-no20/?v=9#pano/15) |
 
 ## 复原范围
 

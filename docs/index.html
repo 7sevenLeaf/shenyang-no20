@@ -6,10 +6,10 @@
 <meta name="theme-color" content="#11191b">
 <title>沈阳市第二十中学 · 北五马路 41 号老校区漫游</title>
 <meta name="description" content="从空中俯瞰沈阳市第二十中学老校区，降落在北五马路校门前。自由步行与跳跃探索校园，打开小地图查看位置、设置传送点。部分布局为推定。">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 <link rel="icon" type="image/svg+xml" href="red.svg">
 <link rel="preload" as="fetch" href="walk.json?v=6" crossorigin>
-<script defer src="app.js?v=8"></script>
+<script defer src="app.js?v=9"></script>
 </head>
 <body class="loading">
 <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -19,6 +19,7 @@
  <symbol id="close" viewBox="0 0 24 24"><path d="M5 5 19 19M19 5 5 19"/></symbol>
  <symbol id="go" viewBox="0 0 24 24"><path d="m8 5 7 7-7 7"/></symbol>
  <symbol id="up" viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6" stroke-width="2.2"/></symbol>
+ <symbol id="gear" viewBox="0 0 24 24"><path d="M10.5 2.4h3l.5 2.8 1.4.6 2.3-1.6 2.1 2.1-1.6 2.3.6 1.4 2.8.5v3l-2.8.5-.6 1.4 1.6 2.3-2.1 2.1-2.3-1.6-1.4.6-.5 2.8h-3l-.5-2.8-1.4-.6-2.3 1.6-2.1-2.1 1.6-2.3-.6-1.4-2.8-.5v-3l2.8-.5.6-1.4-1.6-2.3 2.1-2.1 2.3 1.6 1.4-.6Z" stroke-width="1.65"/><circle cx="12" cy="12" r="3.2" stroke-width="1.75"/></symbol>
 </svg>
 <main id="stage" tabindex="-1" aria-label="校园漫游">
  <div id="cover"><img id="poster" alt="" fetchpriority="high"></div>
@@ -31,6 +32,11 @@
   <span id="miniTerrain" class="terrain"><img src="maps/plan.webp?v=7" alt="" fetchpriority="low"></span>
   <span id="bearing" class="player"><svg><use href="#arrow"/></svg></span>
  </span>
+ <span class="rim" aria-hidden="true"></span>
+</button>
+<div id="fps" aria-live="off" hidden></div>
+<button id="settings" aria-label="打开设置" aria-haspopup="dialog" aria-controls="options" hidden>
+ <span class="dial" aria-hidden="true"><svg><use href="#gear"/></svg></span>
  <span class="rim" aria-hidden="true"></span>
 </button>
 <dialog id="atlas" aria-labelledby="atlasTitle">
@@ -62,5 +68,71 @@
    <section><h2>快速传送</h2><div id="destinations"></div></section>
   </div>
  </section>
+</dialog>
+<dialog id="options" aria-labelledby="optionsTitle">
+ <header class="optHead"><h1 id="optionsTitle">设置</h1><button class="plain" id="closeOptions" aria-label="关闭设置" autofocus><svg><use href="#close"/></svg></button></header>
+ <div id="optionsBody" tabindex="-1">
+  <section>
+   <h2>视角与镜头</h2>
+   <div class="optRow optSlider">
+    <div class="optLabel"><label for="optFov">视野大小</label><output id="optFovVal" for="optFov">64°</output></div>
+    <input id="optFov" type="range" min="50" max="95" step="1" value="64">
+   </div>
+   <div class="optRow optSlider">
+    <div class="optLabel"><label for="optSens">视角灵敏度</label><output id="optSensVal" for="optSens">100%</output></div>
+    <input id="optSens" type="range" min="30" max="250" step="5" value="100">
+   </div>
+   <div class="optRow optSwitch">
+    <span>反转垂直视角</span>
+    <button id="optInvert" class="toggle" role="switch" aria-checked="false" aria-label="反转垂直视角"><i></i></button>
+   </div>
+  </section>
+  <section>
+   <h2>体感与操控</h2>
+   <div class="optRow optSwitch">
+    <span>陀螺仪视角</span>
+    <button id="optGyro" class="toggle" role="switch" aria-checked="false" aria-label="陀螺仪视角"><i></i></button>
+   </div>
+   <div class="optRow optSlider muted" id="optGyroSensRow">
+    <div class="optLabel"><label for="optGyroSens">陀螺仪灵敏度</label><output id="optGyroSensVal" for="optGyroSens">100%</output></div>
+    <input id="optGyroSens" type="range" min="30" max="250" step="5" value="100" disabled>
+   </div>
+   <div class="optRow optSlider">
+    <div class="optLabel"><label for="optSpeed">行走速度</label><output id="optSpeedVal" for="optSpeed">100%</output></div>
+    <input id="optSpeed" type="range" min="60" max="180" step="10" value="100">
+   </div>
+   <div class="optRow optSwitch" id="optPadRow">
+    <span>摇杆跟随触点</span>
+    <button id="optPad" class="toggle" role="switch" aria-checked="true" aria-label="摇杆跟随触点"><i></i></button>
+   </div>
+  </section>
+  <section>
+   <h2>画面与界面</h2>
+   <div class="optRow optGroup">
+    <span>画面质量</span>
+    <div id="optQuality" class="seg" role="radiogroup" aria-label="画面质量">
+     <button type="button" role="radio" data-quality="auto" aria-checked="true">自动</button>
+     <button type="button" role="radio" data-quality="low" aria-checked="false">流畅</button>
+     <button type="button" role="radio" data-quality="high" aria-checked="false">高清</button>
+    </div>
+   </div>
+   <div class="optRow optSlider">
+    <div class="optLabel"><label for="optBright">画面亮度</label><output id="optBrightVal" for="optBright">100%</output></div>
+    <input id="optBright" type="range" min="70" max="130" step="5" value="100">
+   </div>
+   <div class="optRow optSwitch">
+    <span>显示小地图</span>
+    <button id="optMinimap" class="toggle" role="switch" aria-checked="true" aria-label="显示小地图"><i></i></button>
+   </div>
+   <div class="optRow optSwitch">
+    <span>显示帧率</span>
+    <button id="optFps" class="toggle" role="switch" aria-checked="false" aria-label="显示帧率"><i></i></button>
+   </div>
+  </section>
+ </div>
+ <footer id="optionsFoot">
+  <div id="optionsNote" role="status" hidden></div>
+  <button id="resetOptions" class="fix">恢复默认</button>
+ </footer>
 </dialog>
 </body></html>

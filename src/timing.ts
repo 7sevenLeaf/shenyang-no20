@@ -2,6 +2,7 @@
 // 避免在静止与移动之间反复重建帧缓冲。
 const budgets=[2073600,1440000,1080000,829440,691200,552960,460800]
 export const stillPixels=budgets[0]
+export type QualityMode='auto'|'low'|'high'
 export class FrameBudget{
  private index=0
  private floorIndex=0
@@ -12,24 +13,59 @@ export class FrameBudget{
  private lighter=false
  private limit=stillPixels
  private lowPower=false
+ private quality:QualityMode='auto'
  configure(lowPower:boolean,mobile:boolean){
   this.lowPower=lowPower
   this.floorIndex=mobile?4:lowPower?3:0
   this.index=Math.max(this.index,this.floorIndex)
   this.lighter=lowPower||mobile
  }
+ setQuality(mode:QualityMode){
+  this.quality=mode
+  if(mode==='low'){
+   this.index=Math.max(this.floorIndex,4)
+   this.lighter=true
+  }else if(mode==='high'){
+   this.index=0
+   this.lighter=false
+  }else{
+   this.index=this.floorIndex
+   this.lighter=this.lowPower
+  }
+  this.reset()
+ }
  reset(){
   this.last=this.count=this.elapsed=this.stable=0
  }
  resize(pixels:number){
   this.limit=Math.min(stillPixels,pixels)
-  this.index=this.floorIndex
-  this.lighter=this.lowPower
+  if(this.quality==='low'){
+   this.index=Math.max(this.floorIndex,4)
+   this.lighter=true
+  }else if(this.quality==='high'){
+   this.index=0
+   this.lighter=false
+  }else{
+   this.index=this.floorIndex
+   this.lighter=this.lowPower
+  }
   this.reset()
  }
- get pixels(){return Math.min(this.limit,budgets[this.index])}
- get lite(){return this.lighter}
+ get pixels(){
+  if(this.quality==='high')return this.limit
+  if(this.quality==='low')return Math.min(this.limit,budgets[4])
+  return Math.min(this.limit,budgets[this.index])
+ }
+ get lite(){
+  if(this.quality==='high')return false
+  if(this.quality==='low')return true
+  return this.lighter
+ }
  sample(now:number){
+  if(this.quality!=='auto'){
+   this.last=now
+   return {lite:this.lite,pixels:this.pixels}
+  }
   const gap=now-this.last
   if(this.last>0&&gap>=2&&gap<=250){
    this.elapsed+=Math.min(gap,55)

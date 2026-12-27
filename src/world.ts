@@ -242,7 +242,7 @@ export async function worldModel(small:boolean){
  scene.matrixWorldAutoUpdate=false
  const occlusion=new Occlusion(info.walls)
  const frustum=new T.Frustum(),vp=new T.Matrix4(),sphere=new T.Sphere()
- let floorY=0,indoors=false,fast=false,reflectBlend=1
+ let floorY=0,indoors=false,fast=false,reflectBlend=1,exposureScale=1,highDetail=false
  function update(cam:T.PerspectiveCamera,orbit:boolean,mirror=false){
   const p=cam.position
   const library=p.z>151&&p.x>-37.5&&p.x<12&&floorY<5
@@ -255,8 +255,8 @@ export async function worldModel(small:boolean){
   uniforms.rangeFog.value=orbit?0:.84
   orbitBg.value=orbit?1:0
   horizon.visible=true
-  uniforms.exposure.value=orbit?.78:.79
-  const compact=small||fast
+  uniforms.exposure.value=(orbit?.78:.79)*exposureScale
+  const compact=(small&&!highDetail)||fast
   for(const {batch,id,bound,box,dist,region} of staticItems){
    const max=mirror?Math.min(dist,uniforms.wallPass.value<0?30:22):dist
    const show=(!(orbit||mirror)||region!=='10')&&
@@ -339,9 +339,9 @@ export async function worldModel(small:boolean){
  const mirrorWall=new T.Box3(new T.Vector3(mirrorX-.055,1.19,40.515),new T.Vector3(mirrorX,3.81,68.124))
  const mirrorTarget=new T.WebGLRenderTarget(256,144,{minFilter:T.LinearMipmapLinearFilter,generateMipmaps:true})
  const wallTarget=new T.WebGLRenderTarget(512,288)
- function render(r:T.WebGLRenderer,cam:T.PerspectiveCamera,orbit:boolean,height:number,lightweight:boolean){
+ function render(r:T.WebGLRenderer,cam:T.PerspectiveCamera,orbit:boolean,height:number,lightweight:boolean,brightness=1,high=false){
   const {x,z}=cam.position
-  fast=lightweight;floorY=height
+  fast=lightweight;floorY=height;exposureScale=brightness;highDetail=high
   indoors=!orbit&&height>.197&&z>.41&&(z<62.99||z>151.65||x>57.24||x>=42.85&&z<68.95)
   let plane:number[]|undefined
   if(!orbit&&height>.204){
@@ -349,7 +349,8 @@ export async function worldModel(small:boolean){
   }
   uniforms.mirrorPass.value=0;uniforms.reflected.value=null
   uniforms.wallPass.value=0;uniforms.wall.value=null
-  const wantFloor=!!plane&&!small&&!fast&&cam.rotation.x<.45&&cam.position.y>plane[2]+.19
+  const allowReflect=(!small||highDetail)&&!fast
+  const wantFloor=!!plane&&allowReflect&&cam.rotation.x<.45&&cam.position.y>plane[2]+.19
   reflectBlend+=((wantFloor?1:0)-reflectBlend)*(wantFloor?.25:.18)
   if(reflectBlend<.02)reflectBlend=0
   else if(reflectBlend>.98)reflectBlend=1
@@ -357,7 +358,7 @@ export async function worldModel(small:boolean){
    const [a,b,h,,u,v,w,d,unit]=plane
    uniforms.floorBase.value.set(a,b,h,1/unit)
    uniforms.floorRect.value.set(u,v,w,d)
-   if(wantFloor||(!small&&reflectBlend>0&&cam.rotation.x<.45&&cam.position.y>h+.19)){
+   if(wantFloor||((!small||highDetail)&&reflectBlend>0&&cam.rotation.x<.45&&cam.position.y>h+.19)){
     const size=r.getDrawingBufferSize(uniforms.viewSize.value)
     const ratio=Math.min(.36,256/Math.max(size.x,size.y))
     mirrorTarget.setSize(Math.max(64,Math.ceil(size.x*ratio)),Math.max(64,Math.ceil(size.y*ratio)))
@@ -381,7 +382,7 @@ export async function worldModel(small:boolean){
    frustum.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
    if(frustum.intersectsBox(mirrorWall)){
     const size=r.getDrawingBufferSize(uniforms.viewSize.value)
-    const ratio=Math.min(.75,(small||fast?512:768)/Math.max(size.x,size.y))
+    const ratio=Math.min(.75,((small&&!highDetail)||fast?512:768)/Math.max(size.x,size.y))
     wallTarget.setSize(Math.max(64,Math.ceil(size.x*ratio)),Math.max(64,Math.ceil(size.y*ratio)))
     mirrorCamera.copy(cam)
     mirrorCamera.position.x=2*mirrorX-x

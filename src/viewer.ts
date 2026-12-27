@@ -6,11 +6,12 @@ import {detectLowPower,worldModel} from './world'
 import {FrameBudget,motionSeconds} from './timing'
 import {cutFor,flightSeconds,gate,stationView,View,walkFov} from './arrival'
 import {CampusMap} from './map'
+import {GyroTracker,Settings,SettingsPanel,loadSettings} from './settings'
 
 declare global{interface Window{__sy20Back?:()=>boolean}}
 const $=<E extends HTMLElement=HTMLButtonElement>(id:string)=>document.getElementById(id) as E
 const main=$<HTMLElement>('stage'),poster=$<HTMLImageElement>('poster'),cover=$<HTMLElement>('cover')
-const statusBar=$('status'),pad=$<HTMLElement>('pad'),jumpBtn=$('jump')
+const statusBar=$('status'),pad=$<HTMLElement>('pad'),jumpBtn=$('jump'),fpsEl=$<HTMLElement>('fps')
 const reduced=matchMedia('(prefers-reduced-motion:reduce)')
 const coarse=matchMedia('(pointer:coarse)').matches
 const touchUI=coarse||/Android|Mobile|wv\b/i.test(navigator.userAgent)
@@ -41,20 +42,29 @@ let r:T.WebGLRenderer,c:OrbitControls,campus:Campus,model:Awaited<ReturnType<typ
 let loading:ReturnType<typeof worldModel>|undefined
 let mode:Mode='walk',current=gate,aerial=0,stamp=0,ready=false,failed=false
 let yaw=0,pitch=0,offset=0,feet:Point=[0,0,0],alt=0,fov=64
-let map:CampusMap,flight:ReturnType<typeof flyIn>|undefined
+let map:CampusMap,settings:SettingsPanel,flight:ReturnType<typeof flyIn>|undefined
+let prefs:Settings=loadSettings()
+const gyro=new GyroTracker()
+let gyroListening=false,gyroGotSignal=false,gyroProbeTimer=0
+let fpsLast=0,fpsFrames=0,fpsElapsed=0,fpsProbe=0
 let approach:Point[]=[]
 const jump=new Jump()
 let frame=0,previous=0,queued=0
 const budget=new FrameBudget()
 budget.configure(lowPower,touchUI)
+budget.setQuality(prefs.quality)
+const defaultFov=()=>clamp(Math.round(walkFov(innerWidth/Math.max(1,innerHeight))),50,95)
+const dprCap=()=>prefs.quality==='high'?2:prefs.quality==='low'?1.15:touchUI?1.5:lowPower?1.25:1.5
 function pixelRatio(limit:number){
- const target=Math.min(devicePixelRatio,touchUI?1.5:lowPower?1.25:1.5,Math.sqrt(limit/(innerWidth*innerHeight)))
+ const target=Math.min(devicePixelRatio,dprCap(),Math.sqrt(limit/(innerWidth*innerHeight)))
  if(Math.abs(r.getPixelRatio()-target)>.035)r.setPixelRatio(target)
 }
 const pressed=new Set<string>(),pointers=new Map<number,[number,number]>()
 let joyX=0,joyY=0,joyId=-1,joyMag=0
 const source=(i:number)=>i+'.webp?v=6'
-function message(s=''){statusBar.hidden=!s;statusBar.textContent=s}
+let msgTimer=0
+function message(s=''){clearTimeout(msgTimer);statusBar.hidden=!s;statusBar.textContent=s}
+function flashMessage(s:string){message(s);msgTimer=window.setTimeout(()=>message(),2400)}
 function updateControls(show:boolean){
  const visible=show&&touchUI&&mode==='walk'&&!failed
  pad.hidden=jumpBtn.hidden=!visible
@@ -93,8 +103,98 @@ function orbitHome(){
  else cam.fov=Math.min(86,cam.fov*Math.sqrt(scale))
  cam.updateProjectionMatrix();c.update()
 }
+function updateFpsVisibility(){
+ fpsEl.hidden=!prefs.showFps||!ready||failed||mode==='photo'
+}
+function sampleFps(now:number){
+ if(!prefs.showFps)return
+ if(fpsLast>0){
+  const gap=now-fpsLast
+  if(gap>=2&&gap<=250){
+   fpsFrames++;fpsElapsed+=gap
+   if(fpsElapsed>=320||(fpsProbe===0&&fpsFrames>=6)){
+    fpsEl.textContent=Math.round(fpsFrames*1000/fpsElapsed)+' FPS'
+    fpsFrames=0;fpsElapsed=0
+   }
+  }else if(gap>250){fpsFrames=0;fpsElapsed=0}
+ }
+ fpsLast=now
+}
+function screenAngle(){
+ return screen.orientation?.angle??(window as {orientation?:number}).orientation??0
+}
+function onDeviceOrientation(e:DeviceOrientationEvent){
+ if(e.alpha===null||e.beta===null||e.gamma===null)return
+ gyroGotSignal=true
+ if(!ready||failed||mode==='photo'||mode==='orbit'||map?.openNow||settings?.openNow||document.hidden){
+  gyro.reset();return
+ }
+ const [dyaw,dpitch]=gyro.sample(e.alpha,e.beta,e.gamma,screenAngle())
+ if(dyaw||dpitch){
+  yaw+=dyaw*prefs.gyroSensitivity
+  pitch=clamp(pitch+dpitch*prefs.gyroSensitivity,-1.52,1.52)
+  requestDraw()
+ }
+}
+async function toggleGyro(want:boolean){
+ clearTimeout(gyroProbeTimer);gyroProbeTimer=0
+ if(!want){
+  if(gyroListening){window.removeEventListener('deviceorientation',onDeviceOrientation);gyroListening=false}
+  gyro.reset()
+  return false
+ }
+ if(typeof DeviceOrientationEvent==='undefined'){
+  settings?.hint('当前设备不支持陀螺仪')
+  return false
+ }
+ const req=(DeviceOrientationEvent as unknown as {requestPermission?:()=>Promise<string>}).requestPermission
+ if(typeof req==='function'){
+  try{
+   if(await req()!=='granted'){settings?.hint('未获得陀螺仪权限');return false}
+  }catch{
+   settings?.hint('未获得陀螺仪权限');return false
+  }
+ }
+ gyroGotSignal=false;gyro.reset()
+ if(!gyroListening){window.addEventListener('deviceorientation',onDeviceOrientation);gyroListening=true}
+ gyroProbeTimer=window.setTimeout(()=>{
+  if(!gyroGotSignal&&gyroListening){
+   window.removeEventListener('deviceorientation',onDeviceOrientation)
+   gyroListening=false;gyro.reset()
+   settings?.setGyroState(false,'未检测到设备陀螺仪')
+   if(!settings?.openNow)flashMessage('未检测到设备陀螺仪')
+  }
+ },1000)
+ return true
+}
+function applySettings(next:Settings,key:keyof Settings|'reset'){
+ prefs=next
+ map?.setVisible(prefs.showMinimap)
+ if(c)c.rotateSpeed=.58*prefs.sensitivity
+ if(key==='quality'||key==='reset'){
+  budget.setQuality(prefs.quality)
+  if(r&&innerWidth&&innerHeight)budget.resize(innerWidth*innerHeight*Math.min(devicePixelRatio,dprCap())**2)
+ }
+ if((key==='fov'||key==='reset')&&(mode==='walk'||mode==='pano')){
+  fov=prefs.fov??(mode==='pano'?(cam.aspect<.92?74:current===gate?61:55):walkFov(innerWidth/Math.max(1,innerHeight)))
+ }
+ if(key==='floatingPad'&&!prefs.floatingPad&&joyId!==-1)resetPad()
+ if(key==='showFps'||key==='reset'){
+  fpsLast=fpsFrames=fpsElapsed=0
+  updateFpsVisibility()
+  if(prefs.showFps&&ready&&!failed&&mode!=='photo'){
+   fpsEl.textContent='-- FPS';fpsProbe=24;run()
+  }
+ }
+ if(ready&&!failed&&mode!=='photo')draw(true)
+}
 function revealMap(){
  map.show({feet,yaw,pitch},mode==='photo'&&failed)
+ settings.show()
+ updateFpsVisibility()
+ if(prefs.showFps&&ready&&!failed&&mode!=='photo'){
+  fpsEl.textContent='-- FPS';fpsProbe=24;run()
+ }
 }
 // 视频只在首次从主页进入时播放。到站后保留末帧，直至校门的实时画面就绪。
 function flyIn(){
@@ -138,7 +238,9 @@ function flyIn(){
 }
 function draw(initial=false){
  if(!ready||failed||mode==='photo')return
- const {lite,pixels}=mode==='pano'||initial?{lite:budget.lite,pixels:budget.pixels}:budget.sample(performance.now())
+ const now=performance.now()
+ const {lite,pixels}=mode==='pano'||initial?{lite:budget.lite,pixels:budget.pixels}:budget.sample(now)
+ if(!initial)sampleFps(now)
  pixelRatio(pixels)
  if(mode==='pano'){
   const u=sphere.uniforms
@@ -152,7 +254,7 @@ function draw(initial=false){
   }else{
    cam.near=Math.max(.062,cam.position.distanceTo(c.target)*.015);cam.far=2800
   }
-  cam.updateProjectionMatrix();model.render(r,cam,mode==='orbit',feet[2],lite)
+  cam.updateProjectionMatrix();model.render(r,cam,mode==='orbit',feet[2],lite,prefs.brightness,prefs.quality==='high')
  }
  if(mode!=='orbit')map.update(feet,yaw,pitch)
 }
@@ -164,15 +266,15 @@ function requestDraw(){
 }
 function resize(){
  if(!r||!innerWidth||!innerHeight)return
- const cap=touchUI?1.5:lowPower?1.25:1.5
- budget.resize(innerWidth*innerHeight*Math.min(devicePixelRatio,cap)**2)
+ budget.resize(innerWidth*innerHeight*Math.min(devicePixelRatio,dprCap())**2)
  const previousAspect=cam.aspect
  r.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight
  if(mode==='walk'){
   if(flight&&flight.cut!==cutFor(cam.aspect))flight.skip()
-  fov=clamp(fov*walkFov(cam.aspect)/walkFov(previousAspect),23,93)
+  if(prefs.fov===null)fov=clamp(fov*walkFov(cam.aspect)/walkFov(previousAspect),23,95)
  }
  if(mode==='orbit'&&ready)orbitHome()
+ if(settings?.openNow)settings.sync()
  requestDraw()
 }
 function resetPad(){
@@ -195,7 +297,7 @@ async function enter(next:Mode,idx:number,view?:View,opening=false){
  const id=++stamp
  if(!opening){flight?.dispose();flight=undefined}
  const instant=!!model&&(next==='orbit'||next==='walk')&&!failed
- clearMotion();ready=false;map.hide();updateControls(false)
+ clearMotion();ready=false;map.hide();settings.hide();updateFpsVisibility();updateControls(false)
  cancelAnimationFrame(frame);cancelAnimationFrame(queued)
  frame=queued=0
  mode=failed?'photo':next
@@ -203,7 +305,7 @@ async function enter(next:Mode,idx:number,view?:View,opening=false){
  else current=idx
  const spot=view??stationView(campus,idx<7?gate:idx)
  ;({yaw,pitch,feet}=spot)
- alt=feet[2];jump.reset(feet[2]);fov=walkFov(innerWidth/innerHeight)
+ alt=feet[2];jump.reset(feet[2]);fov=prefs.fov??walkFov(innerWidth/Math.max(1,innerHeight))
  document.body.classList.toggle('orbit',idx<7)
  title(names[idx]);saveLocation();message()
  if(c)c.enabled=false
@@ -235,7 +337,7 @@ async function enter(next:Mode,idx:number,view?:View,opening=false){
   if(mode==='pano'){
    const [,loc,to]=campus.data.stations[idx-7]
    ;[yaw,pitch]=look(loc,to)
-   offset=yaw;fov=cam.aspect<.92?74:idx===gate?61:55
+   offset=yaw;fov=prefs.fov??(cam.aspect<.92?74:idx===gate?61:55)
    const tex=await new T.TextureLoader().loadAsync('pano/'+idx+'.webp?v=6')
    if(id!==stamp){tex.dispose();return}
    tex.wrapS=T.RepeatWrapping;tex.minFilter=T.LinearFilter;tex.generateMipmaps=false
@@ -274,6 +376,8 @@ async function enter(next:Mode,idx:number,view?:View,opening=false){
   document.body.classList.remove('loading')
   updateControls(false)
   map.show({feet,yaw,pitch},true)
+  settings.show()
+  updateFpsVisibility()
   message('三维画面未能载入，当前显示地点照片')
  }
 }
@@ -282,7 +386,7 @@ function teleport(view:View,idx?:number){
  enter('walk',i,view)
 }
 function doJump(){
- if(!ready||failed||mode!=='walk'||map?.openNow)return
+ if(!ready||failed||mode!=='walk'||map?.openNow||settings?.openNow)return
  if(jump.start(feet[2])){
   approach=[]
   run()
@@ -302,14 +406,16 @@ function update(now:number){
  const tilt=Number(pressed.has('KeyI'))-Number(pressed.has('KeyK'))
  const x=Number(pressed.has('KeyD')||pressed.has('ArrowRight'))-Number(pressed.has('KeyA')||pressed.has('ArrowLeft'))+joyX
  const y=Number(pressed.has('KeyW')||pressed.has('ArrowUp'))-Number(pressed.has('KeyS')||pressed.has('ArrowDown'))+joyY
- yaw-=dt*(turns+(mode==='pano'?x:0))*1.35;pitch=clamp(pitch+dt*(tilt+(mode==='pano'?y:0))*1.23,-1.4,1.4)
+ const ySign=prefs.invertY?-1:1
+ yaw-=dt*(turns+(mode==='pano'?x:0))*1.35*prefs.sensitivity
+ pitch=clamp(pitch+dt*(tilt+(mode==='pano'?y:0))*1.23*prefs.sensitivity*ySign,-1.4,1.4)
  if(mode==='walk'){
   if(pressed.has('Space')&&!jump.air)jump.start(feet[2])
   if(approach.length){
-   feet=advance(campus,feet,approach,dt*2.18)
+   feet=advance(campus,feet,approach,dt*2.18*prefs.walkSpeed)
   }else if(x||y){
    const sprint=pressed.has('ShiftLeft')||pressed.has('ShiftRight')
-   const baseSpeed=sprint?4.46:joyMag>.88?3.65:2.495
+   const baseSpeed=(sprint?4.46:joyMag>.88?3.65:2.495)*prefs.walkSpeed
    const gain=dt*baseSpeed/Math.max(1,Math.hypot(x,y))
    footstep((Math.sin(yaw)*y-Math.cos(yaw)*x)*gain,(Math.cos(yaw)*y+Math.sin(yaw)*x)*gain)
   }
@@ -320,12 +426,14 @@ function update(now:number){
   }
   trackName()
  }
+ if(fpsProbe>0)fpsProbe--
  draw()
- if(pressed.size||joyX||joyY||approach.length||jump.air||Math.abs(alt-feet[2])>.001)frame=requestAnimationFrame(update)
+ if(pressed.size||joyX||joyY||approach.length||jump.air||fpsProbe>0||Math.abs(alt-feet[2])>.001)frame=requestAnimationFrame(update)
 }
 
 function pause(){
  clearMotion()
+ gyro.reset()
 }
 function zoom(factor:number){
  if(!ready||failed||mode==='photo')return
@@ -333,7 +441,7 @@ function zoom(factor:number){
   const v=cam.position.clone().sub(c.target)
   v.setLength(clamp(v.length()*factor,c.minDistance,c.maxDistance))
   cam.position.copy(c.target).add(v);c.update()
- }else fov=clamp(fov*factor,23,93)
+ }else fov=clamp(fov*factor,23,95)
  requestDraw()
 }
 function goHere(x:number,y:number){
@@ -348,10 +456,10 @@ function keyboard(){
   if(e.altKey||e.metaKey||e.ctrlKey)return
   if(e.code==='KeyM'&&!e.repeat){
    if(flight&&!flight.ended){flight.openMap=true;flight.skip()}
-   else map?.toggle()
+   else{settings?.close();map?.toggle()}
    return
   }
-  if(map?.openNow)return
+  if(map?.openNow||settings?.openNow)return
   if(flight&&!flight.ended&&(['Escape','Space','Enter'].includes(e.code)||actions.includes(e.code))){
    flight.skip();e.preventDefault()
    if(!actions.includes(e.code))return
@@ -431,7 +539,7 @@ function gestures(){
   main.setPointerCapture(e.pointerId)
   const pt:[number,number]=[e.clientX,e.clientY]
   tap=!pointers.size&&joyId===-1?pt:null
-  if(e.pointerType==='touch'&&mode==='walk'&&joyId===-1&&e.clientX<innerWidth*.44){
+  if(prefs.floatingPad&&e.pointerType==='touch'&&mode==='walk'&&joyId===-1&&e.clientX<innerWidth*.44){
    joyId=e.pointerId;stickOrigin=pt;stickFloating=true
    return
   }
@@ -448,9 +556,9 @@ function gestures(){
   pointers.set(e.pointerId,[e.clientX,e.clientY])
   if(before){zoom(before/span());return}
   if(tap&&Math.hypot(e.clientX-tap[0],e.clientY-tap[1])>5)tap=null
-  const scale=fov/Math.max(490,innerHeight)*Math.PI/180*1.28
+  const scale=fov/Math.max(490,innerHeight)*Math.PI/180*1.28*prefs.sensitivity
   yaw+=(e.clientX-last[0])*scale
-  pitch=clamp(pitch+(e.clientY-last[1])*scale,-1.52,1.52)
+  pitch=clamp(pitch+(e.clientY-last[1])*scale*(prefs.invertY?-1:1),-1.52,1.52)
   requestDraw()
  })
  function release(e:PointerEvent){
@@ -485,15 +593,33 @@ async function initialize(){
  if(!data.ok)throw Error('没有下载到地点数据')
  const nav:WorldData=await data.json()
  campus=new Campus(nav);names.push(...nav.stations.map(s=>s[0]))
- map=new CampusMap(campus,pause,teleport)
- window.__sy20Back=()=>{if(map?.openNow){map.close();return true}return false}
+ map=new CampusMap(campus,()=>{pause();settings?.close()},teleport)
+ map.setVisible(prefs.showMinimap)
+ settings=new SettingsPanel(prefs,touchUI,{
+  defaultFov,
+  onBeforeOpen:()=>{pause();map?.close()},
+  onChange:applySettings,
+  onGyroToggle:toggleGyro
+ })
+ if(prefs.gyro){
+  const needGesture=typeof DeviceOrientationEvent==='undefined'||typeof (DeviceOrientationEvent as unknown as {requestPermission?:unknown}).requestPermission==='function'
+  if(needGesture)settings.setGyroState(false)
+  else void toggleGyro(true)
+ }
+ window.addEventListener('orientationchange',()=>gyro.reset())
+ screen.orientation?.addEventListener('change',()=>gyro.reset())
+ window.__sy20Back=()=>{
+  if(settings?.openNow){settings.close();return true}
+  if(map?.openNow){map.close();return true}
+  return false
+ }
  try{
   r=new T.WebGLRenderer({alpha:false,antialias:!lowPower,powerPreference:'high-performance'})
   pixelRatio(budget.pixels)
   r.domElement.hidden=true;main.append(r.domElement)
   c=new OrbitControls(cam,r.domElement);c.enabled=false
   c.minDistance=2.4;c.maxDistance=1300;c.maxPolarAngle=Math.PI*.496
-  c.rotateSpeed=.58;c.zoomSpeed=1.17;c.addEventListener('change',requestDraw)
+  c.rotateSpeed=.58*prefs.sensitivity;c.zoomSpeed=1.17;c.addEventListener('change',requestDraw)
   resize();window.addEventListener('resize',resize)
  }catch(e){
   console.warn(e);failed=true

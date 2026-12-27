@@ -3,7 +3,7 @@ const assert=require('node:assert/strict')
 const fs=require('node:fs')
 const {gunzipSync}=require('node:zlib')
 const {buildSync}=require('esbuild')
-const bundle=buildSync({stdin:{contents:"export * from './src/walk';export * from './src/approach';export * from './src/occlusion';export * from './src/timing';export * from './src/arrival';export * from './src/waypoints';",resolveDir:process.cwd(),loader:'ts'},platform:'node',bundle:true,format:'cjs',write:false})
+const bundle=buildSync({stdin:{contents:"export * from './src/walk';export * from './src/approach';export * from './src/occlusion';export * from './src/timing';export * from './src/arrival';export * from './src/waypoints';export * from './src/settings';",resolveDir:process.cwd(),loader:'ts'},platform:'node',bundle:true,format:'cjs',write:false})
 const lib={exports:{}}
 new Function('module',bundle.outputFiles[0].text)(lib)
 const {Campus,Jump,heading,look,flat,angle}=lib.exports
@@ -287,14 +287,19 @@ test('遮挡面与原树种对应的多方向树冠资源完整',()=>{
  for(const [,,kind,,,,row] of model.draw)assert.ok(row===-1&&kind!=='tree'||plants.has(row))
 })
 
-test('漫游界面保留小地图与触控摇杆/跳跃键，已移除自动参观路线',()=>{
+test('漫游界面保留小地图、右上角设置按钮与触控摇杆/跳跃键，已移除自动参观路线',()=>{
  const html=read('index.html').toString()
- const [before,after]=html.split('<dialog ')
- assert.deepEqual([...before.matchAll(/<button id="(\w+)"/g)].map(m=>m[1]),['jump','minimap'])
+ const firstDialog=html.indexOf('<dialog ')
+ const lastDialogEnd=html.lastIndexOf('</dialog>')
+ assert.ok(firstDialog>0&&lastDialogEnd>firstDialog)
+ const before=html.slice(0,firstDialog),dialogs=html.slice(firstDialog,lastDialogEnd+9),after=html.slice(lastDialogEnd+9)
+ assert.deepEqual([...before.matchAll(/<button id="(\w+)"/g)].map(m=>m[1]),['jump','minimap','settings'])
  assert.ok(before.includes('id="pad"')&&before.includes('id="jump" aria-label="跳跃" hidden'))
+ assert.ok(before.includes('id="fps"')&&before.includes('id="settings" aria-label="打开设置"'))
  assert.ok(!/<(?:header|nav|h[1-6])\b/.test(before))
- assert.ok(after.includes('id="atlas"')&&after.includes('id="saveHere"')&&after.includes('id="savePick"'))
- assert.ok(!after.split('</dialog>')[1].includes('<button'))
+ assert.ok(dialogs.includes('id="atlas"')&&dialogs.includes('id="saveHere"')&&dialogs.includes('id="savePick"'))
+ assert.ok(dialogs.includes('id="options"')&&dialogs.includes('id="optFov"')&&dialogs.includes('id="optSens"')&&dialogs.includes('id="optGyro"')&&dialogs.includes('id="optQuality"')&&dialogs.includes('id="resetOptions"'))
+ assert.ok(!after.includes('<button'))
  const css=read('style.css').toString()
  const zOf=sel=>{
   const m=css.match(new RegExp(sel+'\\s*\\{[^}]*?z-index\\s*:\\s*(\\d+)'))
@@ -302,15 +307,80 @@ test('漫游界面保留小地图与触控摇杆/跳跃键，已移除自动参�
   return Number(m[1])
  }
  assert.ok(zOf('#minimap')>zOf('#cover'),'小地图层级须高于封面底图')
+ assert.ok(zOf('#settings')>zOf('#cover')&&zOf('#fps')>zOf('#cover'),'设置按钮与帧率显示层级须高于封面底图')
  assert.ok(zOf('#pad')>zOf('#cover')&&zOf('#jump')>zOf('#cover'),'触控摇杆与跳跃键层级须高于封面底图')
- assert.ok(zOf('#status,#feedback')>zOf('#minimap'),'状态提示层级须高于小地图')
+ assert.ok(zOf('#status,#feedback')>zOf('#minimap')&&zOf('#status,#feedback')>zOf('#settings'),'状态提示层级须高于主界面按钮')
+ const optionsBlock=css.match(/#options\s*\{[^}]*\}/)?.[0]||''
+ assert.ok(optionsBlock&&!/backdrop-filter|animation\s*:/.test(optionsBlock),'设置弹窗不可叠加透明动画或模糊滤镜')
  const viewer=fs.readFileSync('src/viewer.ts','utf8')
  assert.ok(/main\.addEventListener\('touchmove',[^)]*preventDefault\(\)/.test(viewer),'须阻止触控滑动触发惯性滚动')
+ assert.ok(/__sy20Back=[\s\S]*settings\?\.openNow/.test(viewer),'安卓返回键须支持关闭设置面板')
  assert.ok(!fs.existsSync('src/tours.ts'),'自动参观路线模块须已删除')
  assert.ok(!viewer.includes('TourWalk')&&!viewer.includes('#tour/'),'查看器中不可残留自动参观逻辑')
  const mapSrc=fs.readFileSync('src/map.ts','utf8')
  const order=(mapSrc.match(/const order=\[([^\]]+)\]/)?.[1]||'').split(',').map(Number)
  assert.deepEqual([...order].sort((a,b)=>a-b),nav.stations.map((_,j)=>j+7),'全图地点列表须完整覆盖所有地点')
+})
+
+test('设置项读取安全校验、画质档位生效，陀螺仪在竖屏与两种横屏下方向一致',()=>{
+ const {readSettings,defaultSettings,GyroTracker,FrameBudget,stillPixels}=lib.exports
+ assert.deepEqual(readSettings(null),defaultSettings)
+ assert.deepEqual(readSettings('{bad'),defaultSettings)
+ assert.deepEqual(readSettings('[]'),defaultSettings)
+ const parsed=readSettings(JSON.stringify({
+  fov:120,sensitivity:0.1,invertY:true,gyro:true,gyroSensitivity:4,
+  walkSpeed:2.5,floatingPad:false,quality:'high',brightness:.2,showMinimap:false,showFps:true
+ }))
+ assert.deepEqual(parsed,{
+  fov:95,sensitivity:.3,invertY:true,gyro:true,gyroSensitivity:2.5,
+  walkSpeed:1.8,floatingPad:false,quality:'high',brightness:.7,showMinimap:false,showFps:true
+ })
+ const badTypes=readSettings(JSON.stringify({fov:'wide',sensitivity:NaN,quality:'ultra',invertY:1}))
+ assert.deepEqual(badTypes,defaultSettings)
+
+ const b=new FrameBudget()
+ b.configure(true,true);b.resize(2400*1080)
+ b.setQuality('high')
+ assert.equal(b.lite,false)
+ assert.equal(b.pixels,stillPixels)
+ b.setQuality('low')
+ assert.equal(b.lite,true)
+ assert.ok(b.pixels<=691200)
+ b.setQuality('auto')
+ assert.equal(b.lite,true)
+
+ const deg=Math.PI/180
+ // 竖屏 (0°)：抬头 10° -> dpitch≈+10°，左转 12° -> dyaw≈+12°
+ const g0=new GyroTracker()
+ assert.deepEqual(g0.sample(0,90,0,0),[0,0])
+ const [y0,p0]=g0.sample(0,100,0,0)
+ assert.ok(Math.abs(y0)<1e-6&&Math.abs(p0-10*deg)<1e-4,'竖屏抬头方向异常 '+[y0,p0])
+ const [y0b,p0b]=g0.sample(12,100,0,0)
+ assert.ok(Math.abs(y0b-12*deg*Math.cos(10*deg))<1e-3&&Math.abs(p0b)<1e-4,'竖屏左转方向异常 '+[y0b,p0b])
+
+ // 安卓标准横屏 (90°)：抬头 10° (gamma -90 -> -100) 与左转 12° (alpha 90 -> 102)
+ const g90=new GyroTracker()
+ g90.sample(90,0,-90,90)
+ const [y90,p90]=g90.sample(90,0,-100,90)
+ assert.ok(Math.abs(y90)<1e-6&&Math.abs(p90-10*deg)<1e-4,'90°横屏抬头方向异常 '+[y90,p90])
+ g90.reset()
+ g90.sample(90,0,-90,90)
+ const [y90b,p90b]=g90.sample(102,0,-90,90)
+ assert.ok(Math.abs(y90b-12*deg)<1e-4&&Math.abs(p90b)<1e-6,'90°横屏左转方向异常 '+[y90b,p90b])
+
+ // 反向横屏 (270°)：抬头 10° (gamma 90 -> 100) 与左转 12° (alpha -90 -> -78)
+ const g270=new GyroTracker()
+ g270.sample(-90,0,90,270)
+ const [y270,p270]=g270.sample(-90,0,100,270)
+ assert.ok(Math.abs(y270)<1e-6&&Math.abs(p270-10*deg)<1e-4,'270°横屏抬头方向异常 '+[y270,p270])
+ g270.reset()
+ g270.sample(-90,0,90,270)
+ const [y270b,p270b]=g270.sample(-78,0,90,270)
+ assert.ok(Math.abs(y270b-12*deg)<1e-4&&Math.abs(p270b)<1e-6,'270°横屏左转方向异常 '+[y270b,p270b])
+
+ // 抖动死区与异常大跳变过滤
+ assert.deepEqual(g270.sample(-78.005,0,90,270),[0,0])
+ assert.deepEqual(g270.sample(10,0,90,270),[0,0])
 })
 
 test('小地图和全图使用同一坐标，所有地点可以从底图精确换回原位置',()=>{

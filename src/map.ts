@@ -36,6 +36,8 @@ export class CampusMap {
  private markers=new Map<number,HTMLButtonElement>()
  private timer=0
  private photos=false
+ private available=false
+ private visible=true
  constructor(private campus:Campus,private pause:()=>void,private jump:(view:View,index?:number)=>void){
   this.active=stationView(campus,gate)
   this.field.style.width=100*plan.side/diameter+'%'
@@ -178,15 +180,20 @@ export class CampusMap {
  }
  show(view:View,photos=false){
   this.photos=photos
+  this.available=true
   this.update(view.feet,view.yaw,view.pitch)
-  this.mini.hidden=false
+  this.mini.hidden=!this.visible
  }
- hide(){this.mini.hidden=true;this.close()}
+ setVisible(show:boolean){
+  this.visible=show
+  if(this.available)this.mini.hidden=!show
+ }
+ hide(){this.available=false;this.mini.hidden=true;this.close()}
  get openNow(){return this.dialog.open}
  close(){if(this.openNow)this.dialog.close()}
  toggle(){if(this.openNow)this.close();else this.open()}
  private open(){
-  if(this.mini.hidden||this.openNow)return
+  if(!this.available||this.openNow)return
   this.pause()
   const {feet,yaw}=this.active
   $('here').textContent=this.name(feet)
